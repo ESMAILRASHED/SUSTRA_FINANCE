@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SUSTRA Finance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+/* VOICE: calm and exact — a finance desk for an engineering MD who is not an accountant
+   IDEA: a company ledger with a green-to-teal cover; side tabs, ruled pages
+   PICTURE: health sentence + eight KPI figures + revenue-vs-costs chart in the first screen
+   COLOUR and TYPE: SUSTRA green #22a45d to teal #0e8c8c on deep teal rail; white pages; IBM Plex Sans Arabic
+   LAYOUT: rail nav (desktop) / scrolling top nav (phone); content to 1240px; tables ruled, numbers aligned */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f5,#0a1413);--card:light-dark(#ffffff,#10201e);--ink:light-dark(#0f201c,#e4efec);--mute:light-dark(#5a6e69,#8fa6a0);
+--line:light-dark(#dfe8e5,#20332f);--soft:light-dark(#eef5f2,#152825);--g1:#22a45d;--g2:#0e8c8c;--rail:light-dark(#0b3f3d,#071f1e);
+--pos:light-dark(#11804a,#4fd08c);--neg:light-dark(#c23a32,#ff7b72);--warn:light-dark(#a86a00,#f0b545);--focus:#0e8c8c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+aside{background:linear-gradient(170deg,var(--rail),#0a5b54 60%,#0c6f58);color:#e9fbf4;padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px}
+.brand b{font-size:20px;letter-spacing:.04em}.brand small{display:block;font-size:12px;opacity:.75;font-weight:500}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{flex:none;display:flex;align-items:center;gap:10px;color:#d7f3ea;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:500;min-height:44px;white-space:nowrap}
+nav a:hover{background:rgba(255,255,255,.08)}nav a.on{background:rgba(255,255,255,.16);color:#fff}
+nav svg{width:18px;height:18px;flex:none;opacity:.9}
+.railfoot{margin-top:auto;font-size:12px;opacity:.8;padding:0 8px}
+.railfoot button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;min-height:36px}
+main{padding:clamp(16px,3vw,32px);max-width:1280px;width:100%}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0;text-wrap:balance}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi span{display:block;color:var(--mute);font-size:13px}.kpi b{display:block;font-size:clamp(18px,2vw,23px);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.hero{background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;border:0}.kpi.hero span{color:#e3fff3}
+.health{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;font-size:16px}
+.health strong{white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:13px;background:var(--soft);border:0;cursor:pointer;min-height:30px}
+.chip.w{background:light-dark(#fff3d6,#3a2c0b);color:var(--warn)}.chip.r{background:light-dark(#fde6e4,#3b1714);color:var(--neg)}.chip.ok{color:var(--pos)}
+.fig{position:relative;height:280px}.fig.sm{height:240px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--g2)}.btn.pri{background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;border:0}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}.btn.del{color:var(--neg)}.btn:disabled{opacity:.5;cursor:default}
+.link{background:none;border:0;color:var(--g2);cursor:pointer;padding:0;font-weight:600;text-align:start}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;font-size:16px;width:100%}
+textarea{min-height:70px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tools input,.tools select{width:auto;min-width:130px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--soft);color:var(--mute);font-weight:600;text-align:start;padding:9px 10px;white-space:nowrap;font-size:13px}
+td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:middle}
+tbody tr:hover{background:var(--soft)}
+tfoot td{font-weight:700;background:var(--soft)}
+.n{text-align:end;white-space:nowrap}.m{unicode-bidi:isolate;direction:ltr;display:inline-block;white-space:nowrap}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mute{color:var(--mute)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--soft)}
+.b-ok{background:light-dark(#dcf5e7,#123524);color:var(--pos)}.b-w{background:light-dark(#fff1cc,#3a2c0b);color:var(--warn)}.b-r{background:light-dark(#fde3e0,#3b1714);color:var(--neg)}.b-i{background:light-dark(#dff1f1,#0f3030);color:var(--g2)}
+.acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:nowrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 12px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap;min-height:44px}
+.tabs button.on{color:var(--ink);border-color:var(--g2)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.ov{position:fixed;inset:0;background:rgba(5,20,18,.5);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow:auto}
+.dlg{background:var(--card);border-radius:16px;width:min(620px,100%);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg.wide{width:min(900px,100%)}
+.dlg h2{margin-bottom:14px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fgrid .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+label.f i{color:var(--neg);font-style:normal}
+.err{color:var(--neg);font-size:14px;margin-top:10px;min-height:1em}
+.dfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.alloc{display:grid;gap:6px}.alloc .ar{display:grid;grid-template-columns:minmax(0,1fr) 90px 40px;gap:6px}
+.toast{position:fixed;bottom:18px;inset-inline-start:50%;transform:translateX(-50%);background:#0b3f3d;color:#fff;padding:10px 18px;border-radius:10px;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:90vw}
+[dir=rtl] .toast{transform:translateX(50%)}
+.toast.bad{background:#9b2c25}
+.banner{background:light-dark(#fff3d6,#3a2c0b);color:var(--warn);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:14px}
+.sum{display:flex;flex-wrap:wrap;gap:10px 22px;margin:10px 0 14px;font-size:14px}.sum span{color:var(--mute)}.sum b{margin-inline-start:6px}
+.paper{background:#fff;color:#0f201c;padding:24px;border-radius:12px;border:1px solid #dfe8e5}
+.paper th{background:#eef5f2;color:#4c605b}.paper td{border-color:#dfe8e5}.paper tfoot td{background:#eef5f2}
+.paper .ph{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #0e8c8c;padding-bottom:10px;margin-bottom:16px;gap:12px}
+.paper .ph b{font-size:22px;color:#0b3f3d}.paper h3{margin:18px 0 8px;color:#0b3f3d}
+.steps{display:grid;gap:10px;margin:14px 0}.steps div{display:flex;gap:10px;align-items:center}
+.steps em{flex:none;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}
+.loading{display:grid;place-items:center;min-height:50vh;color:var(--mute)}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}
+aside{position:sticky;height:auto;padding:10px;flex-direction:row;align-items:center;gap:8px;z-index:20}
+nav{flex-direction:row;overflow-x:auto;flex:1;scrollbar-width:none}.brand b{display:none}.brand{padding:0}nav a{padding:8px 10px;font-size:14px}.brand small,.railfoot{display:none}.g2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:18px}.tools input,.tools select{min-width:0;flex:1 1 140px}
+.stack thead{display:none}.stack tr{display:grid;padding:8px 10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}
+.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack td.empty{padding-inline-start:0;text-align:center}.stack .acts{justify-content:flex-start;flex-wrap:wrap}.stack tfoot tr{display:grid}}
+@media(prefers-reduced-motion:no-preference){.dlg{animation:pop .16s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t&&t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ccf7f"/><stop offset="1" stop-color="#19b3b3"/></linearGradient></defs><rect width="34" height="34" rx="9" fill="url(#lg)"/><path d="M23 11.5c-1.3-1.4-3.4-2.2-5.8-2.2-3.4 0-5.7 1.7-5.7 4.3 0 5.6 11.4 3.2 11.4 8.4 0 2.4-2.4 4-5.8 4-2.6 0-4.8-.9-6.3-2.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <div><b>SUSTRA</b><small id="brandSub"></small></div></div>
+  <nav id="nav"></nav>
+  <div class="railfoot"><button id="langBtn" type="button"></button> <button type="button" data-act="logout" id="outBtn"></button><div id="syncState" style="margin-top:10px"></div></div>
+</aside>
+<main id="main"><div class="loading">…</div></main>
+</div>
+<div id="login" class="ov" style="display:none;background:linear-gradient(160deg,#0b3f3d,#0c6f58)"><form class="dlg" id="loginForm" style="max-width:400px;margin-top:10vh" novalidate>
+<div class="brand" style="margin-bottom:12px"><svg width="40" height="40" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#22a45d"/><path d="M23 11.5c-1.3-1.4-3.4-2.2-5.8-2.2-3.4 0-5.7 1.7-5.7 4.3 0 5.6 11.4 3.2 11.4 8.4 0 2.4-2.4 4-5.8 4-2.6 0-4.8-.9-6.3-2.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><div><b style="font-size:22px;color:var(--ink)">SUSTRA</b><small id="lgSub" class="mute" style="display:block"></small></div></div>
+<div class="fgrid" style="grid-template-columns:minmax(0,1fr)"><label class="f"><span id="lgE"></span><input id="lgEmail" type="email" autocomplete="username" dir="ltr"></label><label class="f"><span id="lgP"></span><input id="lgPass" type="password" autocomplete="current-password" dir="ltr"></label></div>
+<div class="err" id="lgErr"></div><div class="dfoot" style="justify-content:space-between"><button type="button" class="link" id="lgLang"></button><button type="submit" class="btn pri" id="lgGo"></button></div></form></div>
+<div id="modal"></div>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<input type="file" id="drwFile" accept=".xls,.xlsx,.csv,.html,.htm" hidden>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLS=['projects','drawings','invoices','receipts','expenses','employees','salaries','accounts','transfers','cashins'];
+const S={};COLS.forEach(c=>S[c]=new Map());
+let SET={lang:'ar',display:'EGP',rates:{SAR:12.9,USD:48.5},company:'SUSTRA Engineering & Contracting',lastBackup:''};
+try{const l=localStorage.getItem('sf_lang');if(l==='en'||l==='ar')SET.lang=l}catch(e){}
+/* ===== Supabase config: paste your project URL and anon (public) key here ===== */
+const SUPABASE_URL='https://mqbfwwypuqvhrxmzjcun.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_w4HEdvJ-WEnxm8qzjcfaMg_AghAVoke';
+/* ============================================================================ */
+let SB=null,USER=null,dbState='wait',ver=0;const TBL='fin_docs',BUCKET='fin-receipts';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const thisMonth=()=>today().slice(0,7);
+const CY=String(new Date().getFullYear());
+const UI={view:'dashboard',proj:null,ptab:'drawings',dash:{year:CY,month:''},q:{},f:{},sal:{month:thisMonth()},cf:{year:CY,month:'',acc:''},rep:{type:'pl',year:CY,month:'',project:''}};
+
+/* ---------- language ---------- */
+const L={
+sub:['Financial management','الإدارة المالية'],dashboard:['Dashboard','لوحة التحكم'],projects:['Projects','المشروعات'],income:['Income & Invoices','الإيرادات والفواتير'],expenses:['Expenses','المصروفات'],staff:['Employees & Salaries','الموظفون والرواتب'],cash:['Cash Flow','التدفق النقدي'],reports:['Reports','التقارير'],setup:['Settings','الإعدادات'],
+revenue:['Project revenue (invoiced)','إيرادات المشروعات (المُفوتَرة)'],collected:['Amount collected','المبالغ المُحصَّلة'],outstanding:['Outstanding receivables','مستحقات لدى العملاء'],totExp:['Company expenses','إجمالي المصروفات'],totSal:['Salaries','إجمالي الرواتب'],projCosts:['Project costs','تكاليف المشروعات'],net:['Net profit','صافي الربح'],cashBal:['Available cash','الرصيد النقدي المتاح'],
+allTime:['All years','كل السنوات'],allMonths:['All months','كل الشهور'],allProjects:['All projects','كل المشروعات'],all:['All','الكل'],
+chRevExp:['Monthly revenue vs. costs','الإيرادات مقابل التكاليف شهريًا'],chCash:['Monthly cash flow','التدفق النقدي الشهري'],chProf:['Profit by project','الربحية حسب المشروع'],chDist:['Where revenue comes from and where money goes','توزيع الإيرادات والمصروفات'],
+costs:['Costs','التكاليف'],moneyIn:['Money received','المقبوضات'],moneyOut:['Money paid','المدفوعات'],closing:['Closing balance','الرصيد الختامي'],opening:['Opening balance','الرصيد الافتتاحي'],
+add:['Add','إضافة'],edit:['Edit','تعديل'],del:['Delete','حذف'],save:['Save','حفظ'],cancel:['Cancel','إلغاء'],close:['Close','إغلاق'],search:['Search…','بحث…'],yes:['Yes, continue','نعم، متابعة'],
+newProject:['New project','مشروع جديد'],code:['Project no.','رقم المشروع'],pname:['Project name','اسم المشروع'],client:['Client','العميل'],contract:['Contract value','قيمة التعاقد'],currency:['Currency','العملة'],start:['Start date','تاريخ البدء'],status:['Status','الحالة'],notes:['Notes','ملاحظات'],
+active:['Active','جارٍ'],completed:['Completed','منتهي'],hold:['On hold','متوقف'],
+invoiced:['Invoiced','المُفوتَر'],remaining:['Remaining','المتبقي'],toInvoice:['Not yet invoiced','لم يُفوتَر بعد'],projExp:['Project expenses','مصروفات المشروع'],projSal:['Allocated salaries','رواتب مُحمَّلة'],margin:['Margin','هامش الربح'],
+drawings:['Drawings','اللوحات'],invoices:['Invoices','الفواتير'],salAlloc:['Salary allocation','توزيع الرواتب'],
+dType:['Drawing description / type','وصف / نوع اللوحة'],dNo:['Drawing no.','رقم اللوحة'],qty:['Quantity','العدد'],unitPrice:['Price per drawing','سعر اللوحة'],dValue:['Total value','القيمة الإجمالية'],subm:['Submission','التسليم'],appr:['Approval','الاعتماد'],date:['Date','التاريخ'],
+notSub:['Not submitted','لم تُسلَّم'],submitted:['Submitted','مُسلَّمة'],resub:['Resubmitted','أُعيد تسليمها'],pending:['Pending','قيد الانتظار'],approved:['Approved','معتمدة'],approvedC:['Approved with comments','معتمدة بملاحظات'],rejected:['Rejected','مرفوضة'],
+newDrawing:['Add drawing','إضافة لوحة'],newInvoice:['New invoice','فاتورة جديدة'],invNo:['Invoice / IPC no.','رقم الفاتورة / المستخلص'],invDate:['Invoice date','تاريخ الفاتورة'],invAmt:['Invoice amount','قيمة الفاتورة'],due:['Expected payment date','تاريخ التحصيل المتوقع'],lastPay:['Actual payment date','تاريخ التحصيل الفعلي'],
+pPending:['Pending','لم يُحصَّل'],pPartial:['Partially paid','مُحصَّل جزئيًا'],pPaid:['Paid','مُحصَّل بالكامل'],overdue:['Overdue','متأخر'],
+recordPay:['Record payment','تسجيل تحصيل'],payments:['Payments','التحصيلات'],amount:['Amount','المبلغ'],account:['Account','الحساب'],payment:['Payment','تحصيل'],
+newExpense:['New expense','مصروف جديد'],desc:['Description','الوصف'],category:['Category','البند'],relProject:['Related project (optional)','المشروع المرتبط (اختياري)'],method:['Payment method','طريقة الدفع'],receipt:['Receipt attachment','إرفاق إيصال'],view:['View','عرض'],
+general:['General company','مصروفات عامة'],projectSpec:['Project-specific','خاصة بمشروع'],type:['Type','النوع'],
+c_rent:['Office rent','إيجار المكتب'],c_trans:['Transportation','مواصلات'],c_soft:['Software & subscriptions','برامج واشتراكات'],c_equip:['Equipment','معدات وأجهزة'],c_net:['Internet & communications','إنترنت واتصالات'],c_mkt:['Marketing','تسويق'],c_gov:['Government fees','رسوم حكومية'],c_proj:['Project-specific expenses','مصروفات خاصة بمشروع'],c_other:['Other expenses','مصروفات أخرى'],
+m_cash:['Cash','نقدي'],m_bank:['Bank transfer','تحويل بنكي'],m_card:['Card','بطاقة'],m_cheque:['Cheque','شيك'],m_inst:['InstaPay / wallet','إنستاباي / محفظة'],m_other:['Other','أخرى'],
+employees:['Employees','الموظفون'],salSheet:['Monthly salaries','رواتب الشهر'],newEmp:['New employee','موظف جديد'],ename:['Employee name','اسم الموظف'],jtitle:['Job title','المسمى الوظيفي'],msal:['Monthly salary','الراتب الشهري'],join:['Joining date','تاريخ التعيين'],eStatus:['Employment status','حالة التوظيف'],
+eActive:['Active','على رأس العمل'],eLeave:['On leave','في إجازة'],eLeft:['Left','ترك العمل'],
+allocTitle:['Distribute salary across projects','توزيع الراتب على المشروعات'],allocAdd:['Add project','إضافة مشروع'],unalloc:['Unallocated → general overhead','غير موزَّع ← مصروفات عامة'],pct:['%','%'],
+month:['Month','الشهر'],genMonth:['Create salaries for this month','إنشاء رواتب هذا الشهر'],paidQ:['Paid?','مدفوع؟'],paid:['Paid','مدفوع'],unpaid:['Unpaid','غير مدفوع'],markPaid:['Mark paid','تسجيل الدفع'],markUnpaid:['Mark unpaid','إلغاء الدفع'],payDate:['Payment date','تاريخ الدفع'],salary:['Salary','راتب'],
+accounts:['Accounts','الحسابات'],newAcc:['New account','حساب جديد'],accName:['Account name','اسم الحساب'],accType:['Account type','نوع الحساب'],a_cash:['Cash','خزينة نقدية'],a_bank:['Bank account','حساب بنكي'],a_other:['Other account','حساب آخر'],openDate:['Opening date','تاريخ الرصيد الافتتاحي'],
+transfer:['Transfer between accounts','تحويل بين الحسابات'],fromAcc:['From account','من حساب'],toAcc:['To account','إلى حساب'],cashin:['Other money in','مقبوضات أخرى'],cashinHint:['Capital from partners, loans, refunds — not counted as project revenue','رأس مال من الشركاء، قروض، مستردات — لا تُحسب كإيرادات مشروعات'],
+ledger:['Movements','الحركات'],balance:['Balance','الرصيد'],allAcc:['All accounts','كل الحسابات'],kind:['Kind','النوع'],k_open:['Opening','افتتاحي'],k_receipt:['Client payment','تحصيل عميل'],k_cashin:['Other money in','مقبوضات أخرى'],k_expense:['Expense','مصروف'],k_salary:['Salary','راتب'],k_xfer:['Transfer','تحويل'],
+rep_pl:['Company profit & loss','الأرباح والخسائر'],rep_proj:['Project profitability','ربحية المشروعات'],rep_exp:['Monthly expenses','المصروفات الشهرية'],rep_sal:['Employee salaries','رواتب الموظفين'],rep_out:['Outstanding invoices','الفواتير غير المُحصَّلة'],rep_cf:['Cash flow','التدفق النقدي'],rep_re:['Revenue vs. expenses','الإيرادات مقابل المصروفات'],
+xlsx:['Export Excel','تصدير Excel'],pdf:['Export PDF','تصدير PDF'],generated:['Generated','تاريخ الإصدار'],period:['Period','الفترة'],total:['Total','الإجمالي'],count:['Count','العدد'],
+language:['Language','اللغة'],dispCur:['Reporting currency','عملة التقارير'],rates:['Exchange rates (EGP per 1 unit)','أسعار الصرف (جنيه لكل وحدة)'],company:['Company name','اسم الشركة'],
+backup:['Backup & restore','النسخ الاحتياطي والاستعادة'],dlBackup:['Download full backup (JSON)','تنزيل نسخة احتياطية كاملة (JSON)'],dlExcel:['Export all data to Excel','تصدير كل البيانات إلى Excel'],restore:['Restore from backup','استعادة من نسخة احتياطية'],check:['Check data consistency','فحص سلامة البيانات'],lastBk:['Last backup','آخر نسخة احتياطية'],never:['never','لم تُؤخذ بعد'],
+saved:['Saved','تم الحفظ'],deleted:['Deleted','تم الحذف'],required:['Please fill in','يرجى إدخال'],mustPos:['must be more than zero','يجب أن يكون أكبر من صفر'],mustNum:['must be a number','يجب أن يكون رقمًا'],
+noDb:['The database could not be reached, so changes will not be saved. Check your internet connection and reload.','تعذر الاتصال بقاعدة البيانات، لذلك لن تُحفظ التغييرات. تأكد من الإنترنت وأعد تحميل الصفحة.'],
+dbSlow:['Still connecting to the database…','جارٍ الاتصال بقاعدة البيانات…'],synced:['Saved to database','متصل بقاعدة البيانات'],offline:['Not saving','غير محفوظ'],
+welcome:['Welcome to SUSTRA Finance','مرحبًا بك في SUSTRA للإدارة المالية'],w1:['Add your money accounts (cash box, bank) with their opening balances','أضف حسابات الأموال (الخزينة، البنك) بأرصدتها الافتتاحية'],w2:['Add your projects and their contract values','أضف المشروعات وقيم التعاقد'],w3:['Record invoices, client payments, expenses and salaries as they happen','سجّل الفواتير والتحصيلات والمصروفات والرواتب أولًا بأول'],quickAcc:['Create Cash + Bank accounts','إنشاء حساب خزينة + حساب بنكي'],
+hl_cash:['You have','لديك'],hl_cash2:['in cash and bank.','نقدًا وفي البنك.'],hl_owed:['Clients owe you','مستحق لك لدى العملاء'],hl_net:['Net profit for the period is','صافي ربح الفترة'],hl_margin:['margin','هامش'],
+c_overdue:['overdue invoices','فواتير متأخرة التحصيل'],c_unpaid:['unpaid salaries','رواتب غير مدفوعة'],c_negacc:['accounts below zero','حسابات برصيد سالب'],c_bk:['No backup in the last 7 days','لم تُؤخذ نسخة احتياطية خلال 7 أيام'],c_ok:['Nothing needs attention','لا توجد تنبيهات'],
+needAcc:['Add a money account first (Cash Flow → New account).','أضف حسابًا للأموال أولًا (التدفق النقدي ← حساب جديد).'],needProj:['Add a project first.','أضف مشروعًا أولًا.'],
+e_dupCode:['This project number is already used.','رقم المشروع مستخدم بالفعل.'],e_dupInv:['This invoice number already exists.','رقم الفاتورة موجود بالفعل.'],e_dupDrw:['This drawing number already exists in this project.','رقم اللوحة موجود بالفعل في هذا المشروع.'],
+e_overpay:['The payment is more than the remaining balance of this invoice','مبلغ التحصيل أكبر من المتبقي على الفاتورة'],e_belowPaid:['Invoice amount cannot be less than what was already collected','لا يمكن أن تقل قيمة الفاتورة عن المبلغ المُحصَّل منها'],
+e_alloc:['Allocations add up to more than 100%','مجموع التوزيع يتجاوز 100%'],e_allocDup:['A project appears twice in the allocation','مشروع مكرر في التوزيع'],e_projReq:['Choose the project for a project-specific expense','اختر المشروع للمصروف الخاص بمشروع'],
+e_sameAcc:['Choose two different accounts','اختر حسابين مختلفين'],e_dupAcc:['An account with this name exists','يوجد حساب بنفس الاسم'],e_dupSal:['A salary record for this employee and month already exists','يوجد راتب مسجّل لهذا الموظف في هذا الشهر'],
+w_dupExp:['An expense with the same date, amount and description already exists. Save anyway?','يوجد مصروف بنفس التاريخ والمبلغ والوصف. هل تريد الحفظ على أي حال؟'],w_overContract:['Total invoiced for this project will exceed the contract value. Continue?','إجمالي الفواتير لهذا المشروع سيتجاوز قيمة التعاقد. هل تريد المتابعة؟'],
+b_proj:['This project has linked invoices, expenses or salary allocations. Change its status to Completed or On hold instead.','هذا المشروع مرتبط بفواتير أو مصروفات أو توزيعات رواتب. غيّر حالته إلى منتهي أو متوقف بدلًا من الحذف.'],
+b_inv:['Delete this invoice\'s payments first.','احذف التحصيلات المسجلة على هذه الفاتورة أولًا.'],b_acc:['This account has movements and cannot be deleted.','هذا الحساب عليه حركات ولا يمكن حذفه.'],b_emp:['This employee has salary records. Set the status to Left instead.','لهذا الموظف رواتب مسجّلة. غيّر حالته إلى ترك العمل بدلًا من الحذف.'],
+confirmDel:['Delete this record? This cannot be undone.','حذف هذا السجل؟ لا يمكن التراجع.'],created:['Created','تم الإنشاء'],nothing:['Nothing here yet.','لا توجد بيانات بعد.'],
+restoreQ:['records will be written from the backup. Records with the same ID will be replaced; others are kept. Continue?','سجلًا سيتم كتابتها من النسخة الاحتياطية. السجلات بنفس المعرّف سيتم استبدالها والباقي يبقى كما هو. متابعة؟'],badFile:['This is not a SUSTRA Finance backup file.','هذا ليس ملف نسخة احتياطية لتطبيق SUSTRA.'],
+noIssues:['No problems found. All totals are consistent.','لم يتم العثور على مشاكل. كل الأرصدة متسقة.'],issues:['Issues found','مشاكل تم العثور عليها'],exportFail:['The file was not saved','لم يتم حفظ الملف'],
+revSec:['Revenue','الإيرادات'],costSec:['Costs','التكاليف'],salProj:['Salaries allocated to projects','رواتب مُحمَّلة على المشروعات'],salGen:['Salaries — general overhead','رواتب — مصروفات عامة'],totCosts:['Total costs','إجمالي التكاليف'],cashBasis:['Cash basis (actual money)','الأساس النقدي (الأموال الفعلية)'],netCash:['Net cash movement','صافي الحركة النقدية'],
+byCat:['By category','حسب البند'],byMonth:['By month','حسب الشهر'],detail:['Detail','التفاصيل'],months:['Months','عدد الشهور'],daysOver:['Days overdue','أيام التأخير'],byAcc:['By account','حسب الحساب'],netAccr:['Net profit','صافي الربح'],
+salPaidOut:['Salaries paid','رواتب مدفوعة'],expPaid:['Expenses paid','مصروفات مدفوعة'],note_pl:['Revenue = invoices issued in the period. Cash = money actually received and paid.','الإيرادات = الفواتير الصادرة في الفترة. النقدية = الأموال المقبوضة والمدفوعة فعليًا.'],
+projInfo:['Project information','بيانات المشروع'],back:['All projects','كل المشروعات'],generalOH:['General overhead','مصروفات عامة'],other:['Other','أخرى'],rateNote:['Amounts in SAR or USD are converted to the reporting currency using these rates.','المبالغ بالريال أو الدولار تُحوَّل لعملة التقارير بهذه الأسعار.'],
+xferOut:['Transfer to','تحويل إلى'],xferIn:['Transfer from','تحويل من'],ofSalary:['of salary','من الراتب'],perMonth:['Salary records','سجلات الرواتب'],salNote:['Salaries count as a cost in the month they belong to; they leave the cash balance only when marked paid.','الراتب يُحسب كتكلفة في شهره، ويُخصم من الرصيد النقدي فقط عند تسجيل دفعه.'],
+imp:['Update from tracker sheet','تحديث من شيت التراكر'],impBad:['Could not find a drawings table (a "Board Name" column) in this file.','لم يتم العثور على جدول لوحات (عمود Board Name) في هذا الملف.'],impNew:['New','جديدة'],impUpd:['Updated','سيتم تحديثها'],impSame:['No change','بدون تغيير'],impMissing:['In the app but not in the sheet','موجودة في التطبيق وليست في الشيت'],impDup:['Repeated rows skipped','صفوف مكررة تم تجاهلها'],
+impDelMissing:['Delete drawings that are no longer in the sheet','حذف اللوحات التي لم تعد في الشيت'],impPrice:['Price per drawing (optional — leave empty to keep current prices)','سعر اللوحة (اختياري — اتركه فارغًا للإبقاء على الأسعار الحالية)'],impPlots:['Plots to include','البلوكات المطلوب استيرادها'],impRun:['Update drawings','تحديث اللوحات'],impDone:['Drawings updated','تم تحديث اللوحات'],
+impNote:['Drawings are matched by Board Name, so uploading a newer sheet updates the same drawings instead of duplicating them. Money is not changed: invoices and payments stay as you recorded them.','اللوحات تُطابق برقم اللوحة (Board Name)، فرفع شيت أحدث يحدّث نفس اللوحات بدون تكرار. لا يتم تغيير أي مبالغ: الفواتير والتحصيلات تبقى كما سجلتها.'],
+drwCost:['Drawing costs (engineers)','تكلفة اللوحات (المهندسين)'],engTitle:['Drawing cost to the office','تكلفة اللوحات على المكتب'],engRate:['Price per drawing','سعر اللوحة للمهندس'],engCost:['Cost of delivered','تكلفة المُسلَّم'],engPaid:['Paid to engineers','المدفوع للمهندسين'],engOwed:['Owed to engineers','مستحق للمهندسين'],
+engDef:['One price for all drawings','سعر موحد لكل اللوحات'],applyAll:['Apply to all engineers','تطبيق على كل المهندسين'],engDefHint:['Used for every engineer without his own price below, including new names in future sheets. Write a price in the table only for someone paid differently.','بيتطبق على أي مهندس مالوش سعر خاص تحت، حتى الأسماء الجديدة في الشيتات الجاية. اكتب سعر في الجدول بس للي سعره مختلف.'],applyAllQ:['This sets one price for everyone and removes the individual prices. Continue?','ده هيحط سعر واحد للكل ويلغي الأسعار الخاصة بكل مهندس. متابعة؟'],
+engAcc:['Pay engineers from account','الدفع للمهندسين من حساب'],engNoAcc:['— don\'t deduct from any account —','— لا تخصم من أي حساب —'],saveRates:['Save prices','حفظ الأسعار'],
+engNote:['Every DELIVERED drawing (counted once, also after comments) is a cost at its engineer\'s price. The Paid column in the sheet is what you paid the engineer: it leaves the account you choose; the rest shows as owed.','كل لوحة DELIVERED (مرة واحدة حتى لو اتسلمت بعد تعديلات) تُحسب تكلفة بسعر المهندس. عمود Paid في الشيت هو اللي دفعته للمهندس: يتخصم من الحساب اللي تختاره، والباقي يظهر مستحق.'],
+drwCostNote:['Drawing costs come from the tracker sheet and engineer prices (Projects → Drawings); they are not listed below to avoid counting them twice.','تكلفة اللوحات محسوبة من شيت التراكر وأسعار المهندسين (المشروعات ← اللوحات)، ومش متسجلة تحت عشان ما تتحسبش مرتين.'],
+impHist:['Payments already shown in this sheet were made before my opening balances (don\'t deduct them from cash again)','الدفعات الموجودة في الشيت ده اتدفعت قبل الأرصدة الافتتاحية (ماتخصمهاش من الفلوس تاني)'],k_drwpay:['Engineer payment','دفع للمهندسين'],
+delivered:['Delivered','مُسلَّمة'],inProg:['In progress','جارٍ العمل'],hold:['On hold','متوقف'],byEng:['By','المهندس'],consult:['Consultant rounds','ردود الاستشاري'],paidCl:['Engineer paid','مدفوعة للمهندس'],p100:['100% paid','مدفوعة 100%'],p50:['50% paid','مدفوعة 50%'],p0:['Unpaid','غير مدفوعة'],
+valDel:['Delivered value','قيمة المُسلَّم'],valPaid:['Paid value','قيمة المدفوع'],valToBill:['Delivered, not yet paid','مُسلَّم ولم يُدفع بعد'],showMore:['Show more','عرض المزيد'],
+acct:['Account','الحساب'],logout:['Sign out','تسجيل الخروج'],logoutQ:['Sign out of SUSTRA Finance?','تسجيل الخروج من التطبيق؟'],lgEmail:['Email','البريد الإلكتروني'],lgPass:['Password','كلمة المرور'],lgGo:['Sign in','دخول'],
+lgBad:['Wrong email or password.','الإيميل أو الباسورد غلط.'],lgNotAllowed:['This email is not allowed to open SUSTRA Finance.','الإيميل ده مش مسموح له يدخل على التطبيق.'],noCfg:['Supabase is not configured yet: put your project URL and anon key at the top of index.html.','لسه ما اتحطش إعداد Supabase: حط الـ URL والـ anon key في أول ملف index.html.'],
+invNote:['An invoice is revenue when issued, but cash only when collected.','الفاتورة تُحسب إيرادًا عند إصدارها، ونقدًا فقط عند تحصيلها.'],items:['items','بنود'],
+};
+const t=k=>(L[k]?L[k][SET.lang==='ar'?1:0]:k);
+const CATS=['rent','trans','soft','equip','net','mkt','gov','proj','other'];
+const METHODS=['cash','bank','card','cheque','inst','other'];
+const CURS=['EGP','SAR','USD'];
+
+/* ---------- numbers & money ---------- */
+const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const nf0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const r2=x=>Math.round((+x||0)*100)/100;
+const curL=c=>SET.lang==='ar'?({EGP:'ج.م',SAR:'ر.س',USD:'$'}[c]||c):c;
+const rate=c=>(!c||c==='EGP')?1:(+(SET.rates||{})[c]||1);
+const toB=(a,c)=>(+a||0)*rate(c);
+const disp=b=>b/rate(SET.display);
+const money=(x,c,dec)=>'<span class="m">'+(dec===0?nf0:nf).format(r2(x))+' '+esc(curL(c||SET.display))+'</span>';
+const M=(b,dec)=>money(disp(b),SET.display,dec);
+const MC=(b,dec)=>'<span class="'+(b<-0.004?'neg':b>0.004?'pos':'')+'">'+M(b,dec)+'</span>';
+const pctS=x=>isFinite(x)?nf.format(Math.round(x*10)/10)+'%':'—';
+const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+const per=(y,m)=>!y?{from:'0000-01-01',to:'9999-12-31'}:m?{from:y+'-'+m+'-01',to:y+'-'+m+'-31'}:{from:y+'-01-01',to:y+'-12-31'};
+const inP=(d,P)=>!!d&&d>=P.from&&d<=P.to;
+const monthName=k=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString(SET.lang==='ar'?'ar-EG-u-nu-latn':'en-GB',{month:'short',year:'2-digit'})};
+const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,20);
+
+/* ---------- derived data ---------- */
+let CV=-1,C=null;
+function calc(){
+  if(CV===ver&&C)return C;CV=ver;
+  const P=S.projects,rec=new Map();
+  for(const [id,r] of S.receipts){if(!rec.has(r.invoiceId))rec.set(r.invoiceId,[]);rec.get(r.invoiceId).push({id,...r})}
+  const invs=[],invMap=new Map(),recs=[];
+  for(const [id,i] of S.invoices){
+    const p=P.get(i.projectId)||{};const rs=(rec.get(id)||[]).sort((a,b)=>a.date<b.date?-1:1);
+    const paidAmt=r2(sum(rs,r=>r.amount)),rem=r2((+i.amount||0)-paidAmt);
+    const o={id,...i,cur:p.currency||'EGP',client:p.client||'',pname:p.name||'—',pcode:p.code||'',rs,paid:paidAmt,rem:Math.max(0,rem),
+      st:paidAmt<=0?'pending':rem<=0.004?'paid':'partial',last:rs.length?rs[rs.length-1].date:''};
+    o.overdue=o.rem>0.004&&!!i.dueDate&&i.dueDate<today();
+    invs.push(o);invMap.set(id,o);
+    rs.forEach(r=>recs.push({...r,projectId:i.projectId,cur:o.cur,invNo:i.number,pname:o.pname}));
+  }
+  invs.sort((a,b)=>a.date<b.date?1:-1);
+  const accCur=id=>(S.accounts.get(id)||{}).currency||'EGP';
+  const mv=[];
+  for(const [id,a] of S.accounts)mv.push({id,date:a.openingDate||'0000-01-01',acc:id,amt:toB(a.openingBalance,a.currency),kind:'open',label:t('opening')+' — '+a.name,open:true});
+  for(const r of recs)mv.push({id:r.id,date:r.date,acc:r.accountId,amt:toB(r.amount,r.cur),kind:'receipt',label:r.invNo+' · '+r.pname});
+  for(const [id,x] of S.cashins)mv.push({id,date:x.date,acc:x.accountId,amt:toB(x.amount,accCur(x.accountId)),kind:'cashin',label:x.description||''});
+  for(const [id,e] of S.expenses)mv.push({id,date:e.date,acc:e.accountId,amt:-toB(e.amount,e.currency),kind:'expense',label:e.description||''});
+  for(const [id,s] of S.salaries)if(s.paid)mv.push({id,date:s.paidDate,acc:s.accountId,amt:-toB(s.amount,'EGP'),kind:'salary',label:((S.employees.get(s.employeeId)||{}).name||'')+' · '+s.month});
+  for(const [id,x] of S.transfers){const v=toB(x.amount,accCur(x.fromId));
+    mv.push({id,date:x.date,acc:x.fromId,amt:-v,kind:'xfer',label:t('xferOut')+' '+((S.accounts.get(x.toId)||{}).name||'')});
+    mv.push({id,date:x.date,acc:x.toId,amt:v,kind:'xfer',label:t('xferIn')+' '+((S.accounts.get(x.fromId)||{}).name||'')})}
+  const dcost=[],dpay=new Map();let owedEng=0;
+  for(const [id,d] of S.drawings){const p=P.get(d.projectId);if(!p||!d.by)continue;const names=engList(d.by),sh=1/names.length;
+    const fr=Math.min(1,Math.max(0,+d.clientPaid||0)),dl=DLV(dStatus(d));
+    for(const nm of names){const rt=engRate(p,nm);if(!rt)continue;const v=rt*(+d.qty||1)*sh;
+      if(dl){dcost.push({pid:d.projectId,by:nm,date:d.deliveredAt||d.date||today(),amt:v,paid:v*fr});owedEng+=v*(1-fr)}
+      if(p.engAccount)for(const e of d.paidLog||[])if(!e.hist){const k=d.projectId+'|'+engKey(nm)+'|'+e.date;const o=dpay.get(k)||{date:e.date,acc:p.engAccount,amt:0,by:nm,code:p.code||p.name,pid:d.projectId};o.amt-=v*e.d;dpay.set(k,o)}}}
+  for(const o of dpay.values())if(Math.abs(o.amt)>0.004)mv.push({id:'',date:o.date,acc:o.acc,amt:o.amt,kind:'drwpay',pid:o.pid,label:o.by+' · '+o.code});
+  mv.sort((a,b)=>a.open!==b.open?(a.open?-1:1):a.date<b.date?-1:a.date>b.date?1:0);
+  C={invs,invMap,recs,mv,accCur,dcost,owedEng};return C;
+}
+const allocPct=(alloc,pid)=>sum((alloc||[]).filter(a=>a.projectId===pid),a=>a.pct);
+const allocTot=alloc=>sum(alloc||[],a=>a.pct);
+function metrics(P,pid){
+  const c=calc();
+  const invs=c.invs.filter(i=>(!pid||i.projectId===pid));
+  const invoiced=sum(invs.filter(i=>inP(i.date,P)),i=>toB(i.amount,i.cur));
+  const collected=sum(c.recs.filter(r=>(!pid||r.projectId===pid)&&inP(r.date,P)),r=>toB(r.amount,r.cur));
+  const outstanding=sum(invs.filter(i=>i.date<=P.to),i=>toB((+i.amount||0)-sum(i.rs.filter(r=>r.date<=P.to),r=>r.amount),i.cur));
+  const ex=[...S.expenses.values()].filter(e=>inP(e.date,P));
+  const drwCost=sum(c.dcost.filter(x=>inP(x.date,P)&&(!pid||x.pid===pid)),x=>x.amt);
+  const projExp=sum(ex.filter(e=>e.projectId&&(!pid||e.projectId===pid)),e=>toB(e.amount,e.currency))+drwCost;
+  const genExp=pid?0:sum(ex.filter(e=>!e.projectId),e=>toB(e.amount,e.currency));
+  const sal=[...S.salaries.values()].filter(s=>inP(s.month+'-15',P));
+  const salAlloc=sum(sal,s=>toB(s.amount,'EGP')*(pid?allocPct(s.alloc,pid):Math.min(100,allocTot(s.alloc)))/100);
+  const salaries=pid?salAlloc:sum(sal,s=>toB(s.amount,'EGP'));
+  const expenses=projExp+genExp,projCosts=projExp+salAlloc;
+  const net=invoiced-expenses-salaries;
+  return {drwCost,invoiced,collected,outstanding,expenses,projExp,genExp,salaries,salAlloc,salGen:salaries-salAlloc,projCosts,net,margin:invoiced?net/invoiced*100:NaN};
+}
+function cashAt(dateTo,acc){return sum(calc().mv.filter(m=>(!acc||m.acc===acc)&&(m.open||m.date<=dateTo)),m=>m.amt)}
+function cashPeriod(P,acc){
+  const mv=calc().mv.filter(m=>!acc||m.acc===acc);
+  const opening=sum(mv.filter(m=>m.open||m.date<P.from),m=>m.amt);
+  const inn=mv.filter(m=>!m.open&&inP(m.date,P)&&m.amt>0&&(acc||m.kind!=='xfer'));
+  const out=mv.filter(m=>!m.open&&inP(m.date,P)&&m.amt<0&&(acc||m.kind!=='xfer'));
+  const i=sum(inn,m=>m.amt),o=-sum(out,m=>m.amt);
+  return {opening,inflow:i,outflow:o,closing:opening+i-o};
+}
+function monthKeys(y,m){
+  if(y&&m)return [y+'-'+m];
+  if(y)return Array.from({length:12},(_,i)=>y+'-'+pad(i+1));
+  const ds=[];COLS.forEach(c=>S[c].forEach(d=>{if(d.date)ds.push(d.date);if(d.month)ds.push(d.month+'-01');if(d.paidDate)ds.push(d.paidDate)}));
+  if(!ds.length)return [thisMonth()];
+  ds.sort();let [a,b]=[ds[0].slice(0,7),ds[ds.length-1].slice(0,7)];if(b<thisMonth())b=thisMonth();
+  const out=[];let [yy,mm]=a.split('-').map(Number);while(true){const k=yy+'-'+pad(mm);out.push(k);if(k>=b||out.length>240)break;mm++;if(mm>12){mm=1;yy++}}
+  return out;
+}
+const mP=k=>({from:k+'-01',to:k+'-31'});
+const years=()=>{const s=new Set([CY]);COLS.forEach(c=>S[c].forEach(d=>{const x=d.date||d.month||d.paidDate;if(x&&/^\d{4}/.test(x))s.add(x.slice(0,4))}));return [...s].sort().reverse()};
+const projName=id=>{const p=S.projects.get(id);return p?(p.code?p.code+' – ':'')+p.name:''};
+const accName=id=>(S.accounts.get(id)||{}).name||'—';
+const empName=id=>(S.employees.get(id)||{}).name||'—';
+const projOpts=(blank)=>[...(blank?[['',blank]]:[]),...[...S.projects].sort((a,b)=>(a[1].code||'').localeCompare(b[1].code||'')).map(([id,p])=>[id,(p.code?p.code+' – ':'')+p.name])];
+const accOpts=()=>[...S.accounts].map(([id,a])=>[id,a.name+' ('+a.currency+')']);
+
+/* ---------- store ---------- */
+let rq=0;
+function queue(){ver++;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+const clean=d=>{const b={...d,updatedAt:new Date().toISOString()};Object.keys(b).forEach(k=>b[k]===undefined&&delete b[k]);return b};
+const chk=res=>{if(res.error)throw res.error;return res};
+async function put(col,id,data){
+  id=id||newId();const body=clean(data);
+  if(SB)chk(await SB.from(TBL).upsert({col,id,data:body,updated_at:new Date().toISOString()}));
+  S[col].set(id,body);queue();return id;
+}
+async function putMany(col,items,prog){
+  for(let i=0;i<items.length;i+=300){const part=items.slice(i,i+300).map(([id,d])=>({col,id,data:clean(d),updated_at:new Date().toISOString()}));
+    if(SB)chk(await SB.from(TBL).upsert(part));part.forEach(x=>S[col].set(x.id,x.data));if(prog)prog(Math.min(items.length,i+300));queue()}
+}
+async function remove(col,id){if(SB)chk(await SB.from(TBL).delete().eq('col',col).eq('id',id));S[col].delete(id);queue()}
+async function removeMany(col,ids){for(let i=0;i<ids.length;i+=200){const part=ids.slice(i,i+200);if(SB)chk(await SB.from(TBL).delete().eq('col',col).in('id',part));part.forEach(id=>S[col].delete(id))}queue()}
+async function saveSettings(){try{localStorage.setItem('sf_lang',SET.lang)}catch(e){}if(SB&&USER)chk(await SB.from(TBL).upsert({col:'meta',id:'settings',data:{...SET},updated_at:new Date().toISOString()}));queue()}
+function fail(e){console.error(e);toast((e&&e.code==='quota_exceeded'?'Storage is full: ':'')+(e&&e.message?e.message:String(e)),true)}
+
+/* ---------- UI helpers ---------- */
+let tt;function toast(msg,bad){clearTimeout(tt);let el=$('.toast');if(!el){el=document.createElement('div');document.body.appendChild(el)}el.className='toast'+(bad?' bad':'');el.textContent=msg;tt=setTimeout(()=>el.remove(),bad?6000:2500)}
+const opt=(arr,sel)=>arr.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(sel??'')?' selected':'')+'>'+esc(l)+'</option>').join('');
+const yearSel=(id,v,allow=true)=>'<select id="'+id+'">'+(allow?'<option value="">'+t('allTime')+'</option>':'')+opt(years().map(y=>[y,y]),v)+'</select>';
+const monthSel=(id,v)=>'<select id="'+id+'"><option value="">'+t('allMonths')+'</option>'+opt(Array.from({length:12},(_,i)=>[pad(i+1),new Date(2000,i,1).toLocaleDateString(SET.lang==='ar'?'ar-EG-u-nu-latn':'en-GB',{month:'long'})]),v)+'</select>';
+const badge=(txt,c)=>'<span class="badge '+(c||'')+'">'+esc(txt)+'</span>';
+const stBadge=s=>badge(t({active:'active',completed:'completed',hold:'hold'}[s]||s),s==='active'?'b-i':s==='completed'?'b-ok':'b-w');
+const invBadge=i=>i.st==='paid'?badge(t('pPaid'),'b-ok'):i.overdue?badge((i.st==='partial'?t('pPartial'):t('pPending'))+' · '+t('overdue'),'b-r'):i.st==='partial'?badge(t('pPartial'),'b-w'):badge(t('pPending'),'');
+function closeModal(){$('#modal').innerHTML=''}
+function confirmBox(msg,okLabel){return new Promise(res=>{
+  $('#modal').innerHTML='<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><p style="font-size:16px;margin:0 0 6px">'+esc(msg)+'</p><div class="dfoot"><button class="btn" id="cNo">'+t('cancel')+'</button><button class="btn pri" id="cYes">'+esc(okLabel||t('yes'))+'</button></div></div></div>';
+  $('#cNo').onclick=()=>{closeModal();res(false)};$('#cYes').onclick=()=>{closeModal();res(true)};$('#cYes').focus()})}
+function infoBox(title,html){$('#modal').innerHTML='<div class="ov"><div class="dlg wide" role="dialog" aria-modal="true"><h2>'+esc(title)+'</h2>'+html+'<div class="dfoot"><button class="btn" id="iClose">'+t('close')+'</button></div></div></div>';$('#iClose').onclick=closeModal}
+
+/* generic form: fields {k,l,type,opts,req,pos,full,hint,min} */
+function openForm({title,fields,data={},validate,onSave}){
+  const v=data;
+  const fld=f=>{const val=v[f.k]??f.def??'';const id='f_'+f.k;let inp;
+    if(f.type==='select')inp='<select id="'+id+'">'+opt(f.opts,val)+'</select>';
+    else if(f.type==='textarea')inp='<textarea id="'+id+'">'+esc(val)+'</textarea>';
+    else if(f.type==='file')inp='<input id="'+id+'" type="file" accept="image/*,application/pdf">'+(v[f.k]&&v[f.k].name?'<span class="mute">'+esc(v[f.k].name)+'</span>':'');
+    else if(f.type==='alloc')inp='<div id="'+id+'" class="alloc"></div>';
+    else inp='<input id="'+id+'" type="'+(f.type||'text')+'" value="'+esc(val)+'"'+(f.type==='number'?' step="any" inputmode="decimal"':'')+(f.list?' list="'+id+'_dl"':'')+'>'+(f.list?'<datalist id="'+id+'_dl">'+f.list.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'');
+    return '<label class="f'+(f.full||f.type==='textarea'||f.type==='alloc'?' full':'')+'"'+(f.type==='alloc'?' style="display:block"':'')+'>'+esc(f.l)+(f.req?' <i>*</i>':'')+inp+(f.hint?'<small class="mute">'+esc(f.hint)+'</small>':'')+'</label>'};
+  $('#modal').innerHTML='<div class="ov"><form class="dlg" novalidate><h2>'+esc(title)+'</h2><div class="fgrid">'+fields.map(fld).join('')+'</div><div class="err" id="fErr"></div><div class="dfoot"><button type="button" class="btn" id="fCancel">'+t('cancel')+'</button><button type="submit" class="btn pri" id="fSave">'+t('save')+'</button></div></form></div>';
+  const allocF=fields.find(f=>f.type==='alloc');let allocRows=allocF?JSON.parse(JSON.stringify(v[allocF.k]||[])):null;
+  const drawAlloc=()=>{const box=$('#f_'+allocF.k);const tot=sum(allocRows,a=>a.pct);
+    box.innerHTML=allocRows.map((a,i)=>'<div class="ar"><select data-ai="'+i+'" data-af="projectId">'+opt(projOpts('—'),a.projectId)+'</select><input data-ai="'+i+'" data-af="pct" type="number" step="any" min="0" max="100" value="'+esc(a.pct)+'"><button type="button" class="btn sm del" data-arm="'+i+'" aria-label="'+t('del')+'">×</button></div>').join('')+
+    '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="aAdd">+ '+t('allocAdd')+'</button><span class="'+(tot>100.0001?'neg':'mute')+'">'+t('total')+': '+pctS(tot)+' · '+t('unalloc')+': '+pctS(Math.max(0,100-tot))+'</span></div>';
+    box.querySelectorAll('[data-ai]').forEach(el=>el.oninput=el.onchange=()=>{const a=allocRows[+el.dataset.ai];a[el.dataset.af]=el.dataset.af==='pct'?(+el.value||0):el.value;if(el.dataset.af==='pct'){const s=box.querySelector('span');const tt2=sum(allocRows,x=>x.pct);s.className=tt2>100.0001?'neg':'mute';s.textContent=t('total')+': '+pctS(tt2)+' · '+t('unalloc')+': '+pctS(Math.max(0,100-tt2))}});
+    box.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{allocRows.splice(+b.dataset.arm,1);drawAlloc()});
+    $('#aAdd').onclick=()=>{allocRows.push({projectId:'',pct:Math.max(0,r2(100-sum(allocRows,a=>a.pct)))});drawAlloc()}};
+  if(allocF)drawAlloc();
+  $('#fCancel').onclick=closeModal;
+  const first=$('#modal .dlg input:not([type=file]),#modal .dlg select');if(first)first.focus();
+  $('#modal .dlg').onsubmit=async e=>{e.preventDefault();const out={...v};let err='';
+    for(const f of fields){const el=$('#f_'+f.k);if(f.type==='alloc'){out[f.k]=allocRows.filter(a=>a.projectId&&a.pct>0).map(a=>({projectId:a.projectId,pct:r2(a.pct)}));continue}
+      if(f.type==='file'){out['_file_'+f.k]=el.files[0]||null;continue}
+      let val=el.value.trim();
+      if(f.req&&!val){err=t('required')+': '+f.l;break}
+      if(f.type==='number'){if(val==='')val=f.req?val:0;else{const n=Number(val.replace(/,/g,''));if(!isFinite(n)){err=f.l+' '+t('mustNum');break}if(f.pos&&n<=0){err=f.l+' '+t('mustPos');break}if(f.min!=null&&n<f.min){err=f.l+' ≥ '+f.min;break}val=r2(n)}}
+      out[f.k]=val}
+    if(!err&&allocF){const tot=sum(out[allocF.k],a=>a.pct);if(tot>100.0001)err=t('e_alloc');const ids=out[allocF.k].map(a=>a.projectId);if(new Set(ids).size!==ids.length)err=t('e_allocDup')}
+    if(!err&&validate)err=validate(out)||'';
+    if(err){$('#fErr').textContent=err;return}
+    $('#fSave').disabled=true;
+    try{const ok=await onSave(out);if(ok!==false){closeModal();toast(t('saved'))}else $('#fSave').disabled=false}catch(ex){$('#fSave').disabled=false;fail(ex)}};
+}
+
+/* ---------- navigation ---------- */
+const ICONS={dashboard:'M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z',projects:'M3 7l9-4 9 4-9 4zm0 5l9 4 9-4M3 17l9 4 9-4',income:'M12 3v18M17 7H9.5a3 3 0 000 6h5a3 3 0 010 6H6',expenses:'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',staff:'M8 11a4 4 0 100-8 4 4 0 000 8zm8 2a3 3 0 100-6M2 21c0-4 3-6 6-6s6 2 6 6m2-6c3 0 6 2 6 6',cash:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v6M18 9v6',reports:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M9 9h3',setup:'M12 15a3 3 0 100-6 3 3 0 000 6zm7.4-3a7.4 7.4 0 00-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 00-2.2-1.3L14.4 3h-4l-.4 2.4a7 7 0 00-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 000 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 002.2 1.3l.4 2.4h4l.4-2.4a7 7 0 002.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z'};
+const VIEWS=['dashboard','projects','income','expenses','staff','cash','reports','setup'];
+function drawNav(){
+  $('#nav').innerHTML=VIEWS.map(v=>'<a href="#'+v+'" class="'+(UI.view===v?'on':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICONS[v]+'"/></svg>'+t(v)+'</a>').join('');
+  $('#brandSub').textContent=t('sub');$('#langBtn').textContent=SET.lang==='ar'?'English':'العربية';
+  $('#outBtn').textContent=t('logout');$('#syncState').textContent=dbState==='ok'?'● '+t('synced'):dbState==='none'?'○ '+t('offline'):'… ';
+  document.documentElement.lang=SET.lang;document.documentElement.dir=SET.lang==='ar'?'rtl':'ltr';
+}
+function route(){const h=location.hash.slice(1);if(h.startsWith('p-')){UI.view='projects';UI.proj=h.slice(2)}else{UI.view=VIEWS.includes(h)?h:'dashboard';UI.proj=null}render()}
+window.addEventListener('hashchange',route);
+
+/* ---------- render ---------- */
+let charts=[];
+function render(){
+  drawNav();
+  const ae=document.activeElement,aid=ae&&ae.id,ss=ae&&ae.selectionStart;
+  charts.forEach(c=>c.destroy());charts=[];
+  const banner=dbState==='none'?'<div class="banner">'+t('noDb')+'</div>':dbState==='slow'?'<div class="banner">'+t('dbSlow')+'</div>':'';
+  if(dbState==='wait'){$('#main').innerHTML='<div class="loading">'+t('dbSlow')+'</div>';return}
+  const v=UI.view;let html='';
+  try{html=v==='dashboard'?vDash():v==='projects'?(UI.proj&&S.projects.has(UI.proj)?vProject(UI.proj):vProjects()):v==='income'?vIncome():v==='expenses'?vExpenses():v==='staff'?vStaff():v==='cash'?vCash():v==='reports'?vReports():vSetup()}
+  catch(e){console.error(e);html='<div class="banner">'+esc(e.message)+'</div>'}
+  $('#main').innerHTML=banner+html;
+  if(v==='dashboard')drawDashCharts();
+  if(aid){const el=document.getElementById(aid);if(el){el.focus();try{if(ss!=null&&el.setSelectionRange)el.setSelectionRange(ss,ss)}catch(e){}}}
+}
+const head=(title,tools)=>'<div class="top"><h1>'+title+'</h1><div class="tools">'+(tools||'')+'</div></div>';
+const table=(cols,rows,foot,cls)=>'<div class="tw"><table class="'+(cls||'stack')+'"><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="n"':'')+'>'+esc(c[0])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+cols.length+'" class="empty" data-l="">'+t('nothing')+'</td></tr>')+'</tbody>'+(foot?'<tfoot><tr>'+foot+'</tr></tfoot>':'')+'</table></div>';
+const td=(x,n)=>'<td'+(n?' class="n"':'')+'>'+x+'</td>';
+const acts=(...b)=>'<td class="n"><div class="acts">'+b.join('')+'</div></td>';
+const ab=(act,id,label,cls)=>'<button type="button" class="btn sm '+(cls||'')+'" data-act="'+act+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
+const qv=k=>(UI.q[k]||'').toLowerCase();
+const match=(k,...vals)=>{const q=qv(k);return !q||vals.join(' ').toLowerCase().includes(q)};
+
+/* --- Dashboard --- */
+function vDash(){
+  const d=UI.dash,P=per(d.year,d.month),m=metrics(P),cash=cashAt(today());
+  const c=calc();const od=c.invs.filter(i=>i.overdue);const unpaid=[...S.salaries.values()].filter(s=>!s.paid&&s.month<=thisMonth());
+  const negAcc=[...S.accounts.keys()].filter(id=>cashAt(today(),id)<-0.004);
+  const fresh=!S.projects.size&&!S.accounts.size&&!S.invoices.size;
+  if(fresh)return head(t('dashboard'))+'<div class="card"><h2>'+t('welcome')+'</h2><div class="steps"><div><em>1</em>'+t('w1')+'</div><div><em>2</em>'+t('w2')+'</div><div><em>3</em>'+t('w3')+'</div></div><div class="tools"><button class="btn pri" data-act="quickAcc">'+t('quickAcc')+'</button><button class="btn" data-act="addProject">'+t('newProject')+'</button></div></div>';
+  const bkOld=!SET.lastBackup||(Date.now()-new Date(SET.lastBackup).getTime())>7*864e5;
+  const chips=[od.length?'<button class="chip r" data-go="income">'+od.length+' '+t('c_overdue')+' · '+M(sum(od,i=>toB(i.rem,i.cur)),0)+'</button>':'',
+    unpaid.length?'<button class="chip w" data-go="staff">'+unpaid.length+' '+t('c_unpaid')+' · '+M(sum(unpaid,s=>s.amount),0)+'</button>':'',
+    negAcc.length?'<button class="chip r" data-go="cash">'+negAcc.length+' '+t('c_negacc')+'</button>':'',
+    c.owedEng>0.004?'<button class="chip w" data-go="projects">'+t('engOwed')+' · '+M(c.owedEng,0)+'</button>':'',
+    bkOld?'<button class="chip w" data-go="setup">'+t('c_bk')+'</button>':''].filter(Boolean);
+  const k=(l,val,cls)=>'<div class="kpi '+(cls||'')+'"><span>'+l+'</span><b>'+val+'</b></div>';
+  return head(t('dashboard'),yearSel('dY',d.year)+monthSel('dM',d.month))+
+  '<div class="health">'+t('hl_cash')+' <strong>'+M(cash,0)+'</strong> '+t('hl_cash2')+' '+t('hl_owed')+' <strong>'+M(m.outstanding,0)+'</strong>. '+t('hl_net')+' <strong class="'+(m.net<0?'neg':'pos')+'">'+M(m.net,0)+'</strong>'+(isFinite(m.margin)?' ('+t('hl_margin')+' '+pctS(m.margin)+')':'')+'.<div class="chips">'+(chips.join('')||'<span class="chip ok">✓ '+t('c_ok')+'</span>')+'</div></div>'+
+  '<div class="kpis">'+k(t('cashBal'),M(cash,0),'hero')+k(t('net'),MC(m.net,0),'')+k(t('revenue'),M(m.invoiced,0))+k(t('collected'),M(m.collected,0))+
+  k(t('outstanding'),M(m.outstanding,0))+k(t('totExp'),M(m.expenses,0))+k(t('totSal'),M(m.salaries,0))+k(t('projCosts'),M(m.projCosts,0))+'</div>'+
+  '<div class="grid g2"><div class="card"><h2>'+t('chRevExp')+'</h2><div class="fig"><canvas id="ch1"></canvas></div></div><div class="card"><h2>'+t('chCash')+'</h2><div class="fig"><canvas id="ch2"></canvas></div></div>'+
+  '<div class="card"><h2>'+t('chProf')+'</h2><div class="fig"><canvas id="ch3"></canvas></div></div><div class="card"><h2>'+t('chDist')+'</h2><div class="grid g2" style="gap:6px"><div class="fig sm"><canvas id="ch4"></canvas></div><div class="fig sm"><canvas id="ch5"></canvas></div></div></div></div>';
+}
+const PAL=['#22a45d','#0e8c8c','#1f6fb2','#c98a00','#8a5cc2','#d9534f','#5aa9a0','#7a8f2a','#b5657c','#4b5d67'];
+function drawDashCharts(){
+  if(typeof Chart==='undefined')return;
+  const d=UI.dash,keys=monthKeys(d.year||CY,'');const ink=getComputedStyle(document.body).color;
+  Chart.defaults.font.family='"IBM Plex Sans Arabic",system-ui,sans-serif';Chart.defaults.color=ink;Chart.defaults.borderColor='rgba(128,140,138,.18)';
+  const lbl=keys.map(monthName),dv=x=>r2(disp(x));
+  const mm=keys.map(k=>metrics(mP(k)));const cf=keys.map(k=>cashPeriod(mP(k)));
+  const tick={callback:v=>nf0.format(v)};const rtl=SET.lang==='ar';
+  const mk=(id,cfg)=>{const el=document.getElementById(id);if(el)charts.push(new Chart(el,{...cfg,options:{maintainAspectRatio:false,responsive:true,animation:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12}},tooltip:{callbacks:{label:c=>(c.dataset.label?c.dataset.label+': ':'')+nf.format(c.parsed.y??c.parsed.x??c.parsed)+' '+curL(SET.display)}}},...(cfg.options||{})}}))};
+  mk('ch1',{type:'bar',data:{labels:lbl,datasets:[{label:t('revenue'),data:mm.map(x=>dv(x.invoiced)),backgroundColor:'#22a45d',borderRadius:4},{label:t('costs'),data:mm.map(x=>dv(x.expenses+x.salaries)),backgroundColor:'#9fb3ae',borderRadius:4}]},options:{scales:{x:{reverse:rtl},y:{ticks:tick,position:rtl?'right':'left'}}}});
+  mk('ch2',{type:'bar',data:{labels:lbl,datasets:[{label:t('moneyIn'),data:cf.map(x=>dv(x.inflow)),backgroundColor:'#0e8c8c',borderRadius:4},{label:t('moneyOut'),data:cf.map(x=>-dv(x.outflow)),backgroundColor:'#d98c84',borderRadius:4},{type:'line',label:t('closing'),data:cf.map(x=>dv(x.closing)),borderColor:'#1f6fb2',backgroundColor:'#1f6fb2',pointRadius:2,tension:.25}]},options:{scales:{x:{stacked:true,reverse:rtl},y:{stacked:false,ticks:tick,position:rtl?'right':'left'}}}});
+  const P=per(d.year,d.month);const pr=[...S.projects].map(([id,p])=>({n:p.code||p.name,m:metrics(P,id)})).filter(x=>x.m.invoiced||x.m.projCosts).sort((a,b)=>b.m.net-a.m.net).slice(0,12);
+  mk('ch3',{type:'bar',data:{labels:pr.map(x=>x.n),datasets:[{label:t('net'),data:pr.map(x=>dv(x.m.net)),backgroundColor:pr.map(x=>x.m.net<0?'#d9534f':'#22a45d'),borderRadius:4}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:tick,reverse:rtl},y:{position:rtl?'right':'left'}}}});
+  const rv=[...S.projects].map(([id,p])=>({n:p.code||p.name,v:metrics(P,id).invoiced})).filter(x=>x.v>0);
+  const ex=[...S.expenses.values()].filter(e=>inP(e.date,P));const cats=CATS.map(c=>({n:t('c_'+c),v:sum(ex.filter(e=>e.category===c),e=>toB(e.amount,e.currency))})).filter(x=>x.v>0);
+  const salT=metrics(P).salaries;if(salT>0)cats.push({n:t('totSal'),v:salT});
+  const dn=(id,arr,title)=>mk(id,{type:'doughnut',data:{labels:arr.map(x=>x.n),datasets:[{data:arr.map(x=>dv(x.v)),backgroundColor:PAL,borderWidth:0}]},options:{cutout:'62%',plugins:{title:{display:true,text:title},legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:c=>c.label+': '+nf.format(c.parsed)}}}}});
+  dn('ch4',rv,t('revSec'));dn('ch5',cats,t('costSec'));
+}
+
+/* --- Projects --- */
+function vProjects(){
+  const st=UI.f.pst||'';
+  const rows=[...S.projects].filter(([id,p])=>(!st||p.status===st)&&match('proj',p.code,p.name,p.client)).sort((a,b)=>(a[1].code||'').localeCompare(b[1].code||'')).map(([id,p])=>{const m=metrics(per('',''),id);
+    return '<tr>'+td(esc(p.code))+td('<button class="link" data-act="openProject" data-id="'+esc(id)+'">'+esc(p.name)+'</button>')+td(esc(p.client))+td(money(p.contractValue,p.currency,0),1)+td(M(m.invoiced,0),1)+td(M(m.collected,0),1)+td(M(m.outstanding,0),1)+td(M(m.projCosts,0),1)+td(MC(m.net,0),1)+td(pctS(m.margin),1)+td(stBadge(p.status))+'</tr>'});
+  return head(t('projects'),'<input id="qproj" placeholder="'+t('search')+'" value="'+esc(UI.q.proj||'')+'"><select id="fpst"><option value="">'+t('all')+'</option>'+opt([['active',t('active')],['completed',t('completed')],['hold',t('hold')]],st)+'</select><button class="btn pri" data-act="addProject">+ '+t('newProject')+'</button>')+
+  table([[t('code')],[t('pname')],[t('client')],[t('contract'),1],[t('invoiced'),1],[t('collected'),1],[t('outstanding'),1],[t('projCosts'),1],[t('net'),1],[t('margin'),1],[t('status')]],rows);
+}
+function projectForm(id){
+  const p=id?S.projects.get(id):{code:String(S.projects.size+1).padStart(3,'0'),currency:'EGP',status:'active',startDate:today()};
+  openForm({title:id?t('edit')+' — '+p.name:t('newProject'),data:{...p},fields:[{k:'code',l:t('code'),req:1},{k:'name',l:t('pname'),req:1},{k:'client',l:t('client'),req:1},{k:'contractValue',l:t('contract'),type:'number',min:0},{k:'currency',l:t('currency'),type:'select',opts:CURS.map(c=>[c,c])},{k:'startDate',l:t('start'),type:'date'},{k:'status',l:t('status'),type:'select',opts:[['active',t('active')],['completed',t('completed')],['hold',t('hold')]]},{k:'notes',l:t('notes'),type:'textarea'}],
+    validate:o=>[...S.projects].some(([k,x])=>k!==id&&(x.code||'').trim().toLowerCase()===o.code.toLowerCase())?t('e_dupCode'):'',
+    onSave:async o=>{const nid=await put('projects',id,o);if(!id)location.hash='p-'+nid}});
+}
+function vProject(id){
+  const p=S.projects.get(id),m=metrics(per('',''),id),c=calc();
+  const k=(l,val,cls)=>'<div class="kpi '+(cls||'')+'"><span>'+l+'</span><b>'+val+'</b></div>';
+  const contractB=toB(p.contractValue,p.currency);
+  const dr=[...S.drawings].filter(([,d])=>d.projectId===id).sort((a,b)=>(a[1].number||'').localeCompare(b[1].number||'',undefined,{numeric:true}));
+  let body='';
+  if(UI.ptab==='drawings')body=drawingsTab(id,p,dr);
+  else if(UI.ptab==='invoices'){const iv=c.invs.filter(i=>i.projectId===id);
+    body='<div class="tools" style="margin-bottom:10px"><button class="btn pri" data-act="addInvoice" data-id="'+esc(id)+'">+ '+t('newInvoice')+'</button></div>'+invTable(iv,true)}
+  else if(UI.ptab==='expenses'){const ex=[...S.expenses].filter(([,e])=>e.projectId===id).sort((a,b)=>a[1].date<b[1].date?1:-1);
+    body='<div class="tools" style="margin-bottom:10px"><button class="btn pri" data-act="addExpense" data-id="'+esc(id)+'">+ '+t('newExpense')+'</button></div>'+expTable(ex)}
+  else{const rows=[...S.salaries].filter(([,s])=>allocPct(s.alloc,id)>0).sort((a,b)=>a[1].month<b[1].month?1:-1).map(([sid,s])=>{const pc=allocPct(s.alloc,id);return '<tr>'+td(esc(monthName(s.month)))+td(esc(empName(s.employeeId)))+td(money(s.amount,'EGP'),1)+td(pctS(pc),1)+td(money(s.amount*pc/100,'EGP'),1)+td(s.paid?badge(t('paid'),'b-ok'):badge(t('unpaid'),'b-w'))+'</tr>'});
+    body=table([[t('month')],[t('ename')],[t('msal'),1],['%',1],[t('projSal'),1],[t('status')]],rows)}
+  return '<div style="margin-bottom:8px"><a href="#projects" class="link">← '+t('back')+'</a></div>'+head(esc((p.code?p.code+' – ':'')+p.name),stBadge(p.status)+'<button class="btn" data-act="editProject" data-id="'+esc(id)+'">'+t('edit')+'</button><button class="btn del" data-act="delProject" data-id="'+esc(id)+'">'+t('del')+'</button>')+
+  '<div class="sum"><span>'+t('client')+'<b>'+esc(p.client)+'</b></span><span>'+t('start')+'<b>'+esc(p.startDate||'—')+'</b></span><span>'+t('currency')+'<b>'+esc(p.currency)+'</b></span>'+(p.notes?'<span>'+t('notes')+'<b>'+esc(p.notes)+'</b></span>':'')+'</div>'+
+  '<div class="kpis">'+k(t('contract'),M(contractB,0))+k(t('invoiced'),M(m.invoiced,0))+k(t('collected'),M(m.collected,0))+k(t('outstanding'),M(m.outstanding,0))+
+  k(t('projExp'),M(m.projExp,0))+k(t('projSal'),M(m.salAlloc,0))+k(t('net')+(isFinite(m.margin)?' · '+pctS(m.margin):''),MC(m.net,0),'hero')+k(t('toInvoice'),M(Math.max(0,contractB-m.invoiced),0))+'</div>'+
+  '<div class="tabs">'+[['drawings',t('drawings')],['invoices',t('invoices')],['expenses',t('projExp')],['salaries',t('salAlloc')]].map(([k2,l])=>'<button class="'+(UI.ptab===k2?'on':'')+'" data-act="ptab" data-id="'+k2+'">'+l+'</button>').join('')+'</div>'+body;
+}
+function drawingForm(pid,did){
+  const d=did?S.drawings.get(did):{projectId:pid,qty:1,submission:'notSub',approval:'pending',date:today()};pid=d.projectId;
+  openForm({title:did?t('edit'):t('newDrawing'),data:{...d},fields:[{k:'type',l:t('dType'),req:1,list:['Slab','Beams','Columns','Cores / Walls','Stairs','Foundations','Rafts','Retaining walls','BIM model','Other']},{k:'number',l:t('dNo'),req:1},{k:'qty',l:t('qty'),type:'number',req:1,pos:1},{k:'unitPrice',l:t('unitPrice')+' ('+((S.projects.get(pid)||{}).currency||'EGP')+')',type:'number',min:0},
+    {k:'submission',l:t('subm'),type:'select',opts:[['notSub',t('notSub')],['submitted',t('submitted')],['resub',t('resub')]]},{k:'approval',l:t('appr'),type:'select',opts:[['pending',t('pending')],['approved',t('approved')],['approvedC',t('approvedC')],['rejected',t('rejected')]]},{k:'date',l:t('date'),type:'date'},{k:'notes',l:t('notes')}],
+    validate:o=>[...S.drawings].some(([k,x])=>k!==did&&x.projectId===pid&&(x.number||'').trim().toLowerCase()===o.number.toLowerCase())?t('e_dupDrw'):'',
+    onSave:o=>put('drawings',did,{...o,projectId:pid})});
+}
+
+/* --- Drawings tab + tracker-sheet import --- */
+const DLV=s=>/^DELIVERED/i.test(s||'');
+const engKey=s=>String(s||'').replace(/\s+/g,' ').trim().toLowerCase();
+const engRate=(p,nm)=>{const v=(p.engRates||{})[engKey(nm)];return v!=null&&v!==''?+v:(+p.engDefault||0)};
+const engList=s=>{const a=String(s||'').split(/[,،;&+\/]| and /i).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>1);return a.length?a:[String(s||'').trim()]};
+function engRows(pid,P){const g=new Map();
+  for(const [,d] of S.drawings){if(pid&&d.projectId!==pid)continue;const p=S.projects.get(d.projectId);if(!p||!d.by||!DLV(dStatus(d)))continue;if(P&&!inP(d.deliveredAt||d.date||today(),P))continue;
+    const names=engList(d.by),sh=1/names.length,fr=Math.min(1,Math.max(0,+d.clientPaid||0));
+    for(const nm of names){const k=d.projectId+'|'+engKey(nm);const rate=engRate(p,nm),q=(+d.qty||1)*sh;
+    const o=g.get(k)||{pid:d.projectId,pname:(p.code?p.code+' – ':'')+p.name,by:nm,n:0,rate,cost:0,paid:0,paidN:0};o.n+=q;o.cost+=rate*q;o.paid+=rate*q*fr;o.paidN+=q*fr;g.set(k,o)}}
+  return [...g.values()].sort((a,b)=>b.n-a.n)}
+function ratesPanel(pid,p,dr){
+  const bm=new Map();dr.forEach(([,d])=>{if(d.by)engList(d.by).forEach(n=>{if(!bm.has(engKey(n)))bm.set(engKey(n),n)})});if(!bm.size)return '';
+  const rows=engRows(pid),m=new Map(rows.map(x=>[engKey(x.by),x]));
+  const all=[...bm].map(([k,b])=>m.get(k)||{by:b,n:0,rate:engRate(p,b),cost:0,paid:0,paidN:0}).sort((a,b)=>b.n-a.n);
+  const tr=all.map(x=>'<tr>'+td('<b dir="ltr" style="unicode-bidi:isolate">'+esc(x.by)+'</b>')+td(nf.format(r2(x.n))+(x.n?'<div class="mute" style="font-size:12px">'+t('paidCl')+': '+nf.format(r2(x.paidN))+'</div>':''),1)+td('<input data-rate="'+esc(engKey(x.by))+'" type="number" step="any" min="0" value="'+esc((p.engRates||{})[engKey(x.by)]??'')+'" placeholder="'+esc(+p.engDefault||0)+'" style="max-width:120px;text-align:end">',1)+td(money(x.cost,'EGP'),1)+td(money(x.paid,'EGP'),1)+td('<span class="'+(x.cost-x.paid>0.004?'neg':'')+'">'+money(x.cost-x.paid,'EGP')+'</span>',1)+'</tr>');
+  const T=k=>sum(all,x=>x[k]);
+  return '<details id="ratesBox" class="card" style="margin:0 0 14px;padding:14px 16px"'+((UI.ratesOpen??!rows.some(x=>x.rate))?' open':'')+'><summary style="cursor:pointer;font-weight:700;font-size:16px">'+t('engTitle')+' — '+t('engCost')+' '+money(T('cost'),'EGP',0)+' · '+t('engPaid')+' '+money(T('paid'),'EGP',0)+' · <span class="neg">'+t('engOwed')+' '+money(T('cost')-T('paid'),'EGP',0)+'</span></summary>'+
+    '<p class="mute" style="font-size:13px">'+t('engNote')+'</p>'+
+    '<div class="tools" style="margin-bottom:12px;background:var(--soft);padding:10px 12px;border-radius:10px"><b>'+t('engDef')+'</b><input id="engDef" type="number" step="any" min="0" value="'+esc(p.engDefault||'')+'" placeholder="0" style="max-width:140px"><button class="btn pri" data-act="applyAll" data-id="'+esc(pid)+'">'+t('applyAll')+'</button><span class="mute" style="font-size:13px">'+t('engDefHint')+'</span></div>'+table([[t('byEng')],[t('delivered'),1],[t('engRate')+' (EGP)',1],[t('engCost'),1],[t('engPaid'),1],[t('engOwed'),1]],tr,td(t('total'))+td(nf.format(r2(T('n'))),1)+td('')+td(money(T('cost'),'EGP'),1)+td(money(T('paid'),'EGP'),1)+td(money(T('cost')-T('paid'),'EGP'),1))+
+    '<div class="tools" style="margin-top:12px"><label class="f" style="flex-direction:row;align-items:center;gap:8px">'+t('engAcc')+'<select id="engAcc"><option value="">'+t('engNoAcc')+'</option>'+opt(accOpts(),p.engAccount||'')+'</select></label><button class="btn pri" data-act="saveRates" data-id="'+esc(pid)+'">'+t('saveRates')+'</button></div></details>';
+}
+const dStatus=d=>d.status||(d.submission==='notSub'||!d.submission?'NOT SUBMITTED':d.submission==='resub'?'DELIVERED AFTER COMMENTS':'DELIVERED');
+const stCls=s=>/^DELIVERED AFTER/i.test(s)?'b-i':DLV(s)?'b-ok':/PROGRESS/i.test(s)?'b-w':/HOLD/i.test(s)?'b-r':/RECEIVED/i.test(s)?'b-i':'';
+const paidOf=d=>d.clientPaid==null?null:+d.clientPaid;
+function drawingsTab(id,p,dr){
+  const f=UI.f,uniq=k=>[...new Set(dr.map(([,d])=>d[k]).filter(Boolean))].sort();
+  const list=dr.filter(([,d])=>(!f.dp||d.plot===f.dp)&&(!f.dz||d.zone===f.dz)&&(!f.dt||d.type===f.dt)&&(!f.ds||dStatus(d)===f.ds)&&(!f.dpd||String(paidOf(d))===f.dpd)&&match('drw',d.number,d.content,d.by,d.level,d.zone,d.notes));
+  const L2=list.map(([,d])=>d),price=d=>(+d.qty||1)*(+d.unitPrice||0);
+  const del=L2.filter(d=>DLV(dStatus(d))),hasPaid=L2.some(d=>paidOf(d)!=null),hasPrice=L2.some(d=>+d.unitPrice>0);
+  const cnt=(arr)=>nf.format(sum(arr,d=>+d.qty||1));
+  let s='<div class="sum"><span>'+t('drawings')+'<b>'+cnt(L2)+'</b></span><span>'+t('delivered')+'<b>'+cnt(del)+'</b></span><span>'+t('inProg')+'<b>'+cnt(L2.filter(d=>/PROGRESS|RECEIVED|NOT SUB/i.test(dStatus(d))))+'</b></span><span>'+t('hold')+'<b>'+cnt(L2.filter(d=>/HOLD/i.test(dStatus(d))))+'</b></span>';
+  if(hasPaid)s+='<span>'+t('p100')+'<b class="pos">'+cnt(L2.filter(d=>paidOf(d)===1))+'</b></span><span>'+t('p50')+'<b>'+cnt(L2.filter(d=>paidOf(d)===0.5))+'</b></span><span>'+t('p0')+'<b class="neg">'+cnt(L2.filter(d=>paidOf(d)===0))+'</b></span>';
+  s+='</div>';
+  if(hasPrice)s+='<div class="sum"><span>'+t('valDel')+'<b>'+money(sum(del,price),p.currency)+'</b></span></div>';
+  s+=ratesPanel(id,p,dr);
+  const sel=(idk,k,label,vals)=>vals.length>1?'<select id="'+idk+'"><option value="">'+label+': '+t('all')+'</option>'+opt(vals.map(v=>[v,v]),f[k])+'</select>':'';
+  const tools='<div class="tools" style="margin-bottom:10px"><button class="btn pri" data-act="impDrw" data-id="'+esc(id)+'">⇪ '+t('imp')+'</button><button class="btn" data-act="addDrawing" data-id="'+esc(id)+'">+ '+t('newDrawing')+'</button>'+
+    '<input id="qdrw" placeholder="'+t('search')+'" value="'+esc(UI.q.drw||'')+'">'+sel('fdp','dp','Plot',uniq('plot'))+sel('fdz','dz','Zone',uniq('zone'))+sel('fdt','dt',t('type'),uniq('type'))+
+    '<select id="fds"><option value="">'+t('status')+': '+t('all')+'</option>'+opt([...new Set(dr.map(([,d])=>dStatus(d)))].sort().map(v=>[v,v]),f.ds)+'</select>'+
+    (dr.some(([,d])=>paidOf(d)!=null)?'<select id="fdpd"><option value="">'+t('paidCl')+': '+t('all')+'</option>'+opt([['1',t('p100')],['0.5',t('p50')],['0',t('p0')]],f.dpd)+'</select>':'')+'</div>';
+  const lim=UI.dlim||100,show=list.slice(0,lim);
+  const rows=show.map(([did,d])=>{const rd=(d.rounds||[]).map((r,i)=>'R'+(i+1)+': '+[r.recv,r.reply,r.status].filter(x=>x&&x!=='-').join(' · ')).join('<br>');
+    const pd=paidOf(d);
+    const sh=/(\d{6})(?:-\d{1,3})?\s*$/.exec(d.number||'');
+    return '<tr>'+td('<b>'+esc(sh?sh[1]:d.number)+'</b>'+(sh?'<div class="mute" style="font-size:11px">'+esc(d.number)+'</div>':'')+(d.content?'<div class="mute" style="font-size:12px">'+esc(d.content)+'</div>':''))+td(esc([d.plot,d.zone,d.level].filter(Boolean).join(' · ')))+td(esc(d.type))+td(badge(dStatus(d),stCls(dStatus(d))))+td('<span dir="ltr" style="unicode-bidi:isolate">'+esc(d.by||'')+'</span>')+td('<span style="font-size:12px">'+esc(rd).replace(/&lt;br&gt;/g,'<br>')+'</span>')+
+    td(pd==null?'':pd===1?badge(t('p100'),'b-ok'):pd===0.5?badge(t('p50'),'b-w'):badge(t('p0'),'b-r'))+td(+d.unitPrice?money(price(d),p.currency):'—',1)+acts(ab('editDrawing',did,t('edit')),ab('delDrawing',did,t('del'),'del'))+'</tr>'});
+  return s+tools+table([[t('dNo')],['Plot · Zone · Level'],[t('type')],[t('status')],[t('byEng')],[t('consult')],[t('paidCl')],[t('dValue'),1],['',1]],rows)+
+    (list.length>lim?'<div style="text-align:center;margin-top:12px"><button class="btn" data-act="moreDrw">'+t('showMore')+' ('+nf.format(list.length-lim)+')</button></div>':'');
+}
+/* parse a tracker export (.xls HTML export, .xlsx, .csv) into records */
+function gridFromFile(buf,name){
+  const txt=new TextDecoder('utf-8').decode(buf.slice(0,4000)).replace(/^﻿/,'').trim().toLowerCase();
+  if(txt.startsWith('<')||txt.includes('<table')){
+    const doc=new DOMParser().parseFromString(new TextDecoder('utf-8').decode(buf).replace(/^﻿/,''),'text/html');
+    const tb=[...doc.querySelectorAll('table')].sort((a,b)=>b.rows.length-a.rows.length)[0];if(!tb)return [];
+    return [...tb.rows].map(r=>{const out=[];[...r.cells].forEach(c=>{out.push(c.textContent.replace(/ /g,' ').trim());for(let i=1;i<(c.colSpan||1);i++)out.push('')});return out});
+  }
+  if(typeof XLSX==='undefined')throw new Error('Excel library did not load');
+  const wb=XLSX.read(new Uint8Array(buf),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).map(r=>r.map(x=>String(x??'').replace(/ /g,' ').trim()));
+}
+function parseTracker(grid){
+  const hi=grid.findIndex(r=>r.some(c=>/^board\s*name$/i.test(c)));if(hi<0)return null;
+  const H=grid[hi],sub=grid[hi+1]||[],hasSub=sub.some(c=>/^(recv|reply|status)$/i.test(c));let cur='';
+  const names=H.map((h,i)=>{if(h)cur=h;const s=hasSub?(sub[i]||''):'';return (s&&cur!==s?cur+' '+s:cur).toLowerCase().replace(/\s+/g,' ')});
+  const col=n=>names.indexOf(n);const g=(r,n)=>{const i=col(n);const v=i<0?'':(r[i]||'');return v==='-'?'':v};
+  const recs=[];
+  for(const r of grid.slice(hi+(hasSub?2:1))){const num=g(r,'board name');if(!num||/^total/i.test(num))continue;
+    const rounds=[];for(let k=1;k<=6;k++){if(col('round '+k+' recv')<0&&col('round '+k+' status')<0)break;const x={recv:g(r,'round '+k+' recv'),reply:g(r,'round '+k+' reply'),status:g(r,'round '+k+' status')};if(x.recv||x.reply||x.status)rounds.push(x)}
+    const pl=g(r,'paid'),pm=/(\d+)\s*%/.exec(pl);const cp=/unpaid/i.test(pl)?0:pm?(+pm[1])/100:/paid/i.test(pl)?1:null;
+    const st=g(r,'status').toUpperCase();
+    recs.push({number:num.replace(/\s+/g,' ').trim(),plot:g(r,'plot'),zone:g(r,'zone'),level:g(r,'level'),type:g(r,'type'),content:g(r,'content'),status:st,by:g(r,'by'),rounds,clientPaid:cp,paidLabel:pl,notes:g(r,'notes'),
+      submission:DLV(st)?(/AFTER/.test(st)?'resub':'submitted'):'notSub',approval:'pending',qty:1})}
+  return recs;
+}
+const drwKey=s=>s.toUpperCase().replace(/[^A-Z0-9]+/g,'');
+function keyed(use){const seen=new Map(),out=[];let dup=0;for(const r of use){let k=drwKey(r.number);const f=seen.get(k);if(f){if(f.type===r.type&&f.level===r.level&&f.content===r.content&&f.zone===r.zone){dup++;continue}k=k+'_'+drwKey(r.type+r.level+r.zone);if(seen.has(k)){dup++;continue}}seen.set(k,r);out.push([k,r])}return {out,dup}}
+const logFrac=d=>sum((d&&d.paidLog)||[],e=>e.d);
+const needLog=(ex,r)=>r.clientPaid!=null&&Math.abs(r.clientPaid-logFrac(ex&&ex[1]))>1e-9;
+const TRK=['number','plot','zone','level','type','content','status','by','rounds','clientPaid','paidLabel','notes','submission'];
+async function runPool(tasks,n,onProg){let i=0,done=0;const worker=async()=>{while(i<tasks.length){const tk=tasks[i++];for(let a=0;;a++){try{await tk();break}catch(e){if(a<4&&e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,600*(a+1)+Math.random()*400));continue}throw e}}done++;onProg(done)}};await Promise.all(Array.from({length:n},worker))}
+async function importDrawings(pid,file){
+  let recs;try{recs=parseTracker(gridFromFile(await file.arrayBuffer(),file.name))}catch(e){toast(e.message||String(e),true);return}
+  if(!recs||!recs.length){toast(t('impBad'),true);return}
+  const p=S.projects.get(pid);
+  const existing=new Map();for(const [id,d] of S.drawings)if(d.projectId===pid)existing.set(d.trkKey||drwKey(d.number||''),[id,d]);
+  const plots=[...new Set(recs.map(r=>r.plot||'—'))].sort();
+  const draw=()=>{
+    const chosen=new Set([...document.querySelectorAll('[data-plot]:checked')].map(x=>x.value));
+    const use=recs.filter(r=>chosen.has(r.plot||'—'));const seen=new Set();let nw=0,up=0,same=0;const {out,dup}=keyed(use);
+    for(const [k,r] of out){seen.add(k);const ex=existing.get(k);if(!ex)nw++;else if(TRK.some(f=>JSON.stringify(ex[1][f]??null)!==JSON.stringify(r[f]??null))||needLog(ex,r)||(DLV(r.status)&&!ex[1].deliveredAt))up++;else same++}
+    const missing=[...existing.keys()].filter(k=>!seen.has(k)&&(existing.get(k)[1].source==='tracker')).length;
+    $('#impSum').innerHTML='<div class="sum"><span>'+t('impNew')+'<b class="pos">'+nw+'</b></span><span>'+t('impUpd')+'<b>'+up+'</b></span><span>'+t('impSame')+'<b class="mute">'+same+'</b></span><span>'+t('impMissing')+'<b class="'+(missing?'neg':'')+'">'+missing+'</b></span>'+(dup?'<span>'+t('impDup')+'<b>'+dup+'</b></span>':'')+'</div>';
+    $('#impDelWrap').style.display=missing?'':'none';return {use,missing}};
+  $('#modal').innerHTML='<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><h2>'+t('imp')+' — '+esc(p.name)+'</h2><p class="mute" style="margin-top:-6px">'+esc(file.name)+' · '+nf.format(recs.length)+' '+t('drawings')+'</p>'+
+    '<label class="f">'+t('impPlots')+'</label><div class="tools" style="margin:6px 0 12px">'+plots.map(pl=>'<label class="chip"><input type="checkbox" data-plot value="'+esc(pl)+'" checked style="width:auto;min-height:0"> '+esc(pl)+' ('+recs.filter(r=>(r.plot||'—')===pl).length+')</label>').join('')+'</div>'+
+    '<div id="impSum"></div><div class="fgrid"><label class="f">'+t('impPrice')+' ('+esc(p.currency)+')<input id="impPrice" type="number" step="any" min="0" placeholder="—"></label><label class="f" id="impDelWrap" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="impDel" style="width:auto;min-height:0"> '+t('impDelMissing')+'</label><label class="f full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="impHist" style="width:auto;min-height:0"'+([...existing.values()].some(([,d])=>(d.paidLog||[]).length)?'':' checked')+'> '+t('impHist')+'</label></div>'+
+    '<p class="mute" style="font-size:13px">'+t('impNote')+'</p><div class="err" id="impErr"></div><div class="dfoot"><button class="btn" id="impCancel">'+t('cancel')+'</button><button class="btn pri" id="impGo">'+t('impRun')+'</button></div></div></div>';
+  document.querySelectorAll('[data-plot]').forEach(x=>x.onchange=draw);draw();
+  $('#impCancel').onclick=closeModal;
+  $('#impGo').onclick=async()=>{const {use}=draw();const hist=!!($('#impHist')&&$('#impHist').checked);const pr=$('#impPrice').value.trim();const price=pr===''?null:+pr;
+    if(price!=null&&!(price>=0)){$('#impErr').textContent=t('impPrice')+' '+t('mustNum');return}
+    const tasks=[],seen=new Set(),now=new Date().toISOString();
+    for(const [k,r] of keyed(use).out){seen.add(k);const ex=existing.get(k);
+      const changed=!ex||TRK.some(f=>JSON.stringify(ex[1][f]??null)!==JSON.stringify(r[f]??null))||(price!=null&&+ex[1].unitPrice!==price)||needLog(ex,r)||(DLV(r.status)&&!ex[1].deliveredAt);
+      if(!changed)continue;
+      const log=[...((ex&&ex[1].paidLog)||[])];if(needLog(ex,r))log.push({date:today(),d:r2((r.clientPaid-logFrac(ex&&ex[1]))*1e6)/1e6,hist:hist});
+      const body={...(ex?ex[1]:{}),...r,paidLog:log,deliveredAt:(ex&&ex[1].deliveredAt)||(DLV(r.status)?today():''),trkKey:k,projectId:pid,source:'tracker',syncedAt:now,unitPrice:price!=null?price:(ex?(+ex[1].unitPrice||0):0),date:(ex&&ex[1].date)||today()};
+      const id=ex?ex[0]:(pid+'_'+k).slice(0,180);tasks.push([id,body])}
+    const dels=[];if($('#impDel').checked)for(const [k,[id,d]] of existing)if(!seen.has(k)&&d.source==='tracker')dels.push(id);
+    if(!tasks.length&&!dels.length){closeModal();toast(t('impSame'));return}
+    $('#impGo').disabled=true;$('#impCancel').disabled=true;
+    try{await putMany('drawings',tasks,n=>{$('#impErr').className='mute';$('#impErr').textContent=n+' / '+tasks.length});await removeMany('drawings',dels);closeModal();toast(t('impDone')+': '+(tasks.length+dels.length))}
+    catch(e){$('#impGo').disabled=false;$('#impCancel').disabled=false;$('#impErr').className='err';$('#impErr').textContent=e.message||String(e)}};
+}
+/* --- Income --- */
+function invTable(list,inProject){
+  const rows=list.map(i=>'<tr>'+td('<b>'+esc(i.number)+'</b>')+(inProject?'':td(esc(i.pcode?i.pcode+' – '+i.pname:i.pname))+td(esc(i.client)))+td(esc(i.date))+td(money(i.amount,i.cur),1)+td(money(i.paid,i.cur),1)+td(money(i.rem,i.cur),1)+td(esc(i.dueDate||'—'))+td(esc(i.last||'—'))+td(invBadge(i))+
+    acts(i.rem>0.004?ab('payInvoice',i.id,t('recordPay'),'pri'):'',i.rs.length?ab('showPays',i.id,t('payments')+' ('+i.rs.length+')'):'',ab('editInvoice',i.id,t('edit')),ab('delInvoice',i.id,t('del'),'del'))+'</tr>');
+  const foot=td(t('total'))+(inProject?'':td('')+td(''))+td('')+td(M(sum(list,i=>toB(i.amount,i.cur))),1)+td(M(sum(list,i=>toB(i.paid,i.cur))),1)+td(M(sum(list,i=>toB(i.rem,i.cur))),1)+td('')+td('')+td('')+td('');
+  return table([[t('invNo')],...(inProject?[]:[[t('projects')],[t('client')]]),[t('invDate')],[t('invAmt'),1],[t('collected'),1],[t('remaining'),1],[t('due')],[t('lastPay')],[t('status')],['',1]],rows,list.length?foot:'');
+}
+function vIncome(){
+  const f=UI.f,c=calc();
+  const list=c.invs.filter(i=>(!f.ip||i.projectId===f.ip)&&(!f.ist||(f.ist==='overdue'?i.overdue:i.st===f.ist))&&match('inv',i.number,i.pname,i.client,i.notes));
+  return head(t('income'),'<input id="qinv" placeholder="'+t('search')+'" value="'+esc(UI.q.inv||'')+'"><select id="fip">'+opt(projOpts(t('allProjects')),f.ip)+'</select><select id="fist"><option value="">'+t('all')+'</option>'+opt([['pending',t('pPending')],['partial',t('pPartial')],['paid',t('pPaid')],['overdue',t('overdue')]],f.ist)+'</select><button class="btn pri" data-act="addInvoice">+ '+t('newInvoice')+'</button>')+
+  '<p class="mute" style="margin-top:-6px">'+t('invNote')+'</p>'+invTable(list,false);
+}
+function invoiceForm(pid,iid){
+  if(!S.projects.size){toast(t('needProj'),true);return}
+  const i=iid?S.invoices.get(iid):{projectId:pid||projOpts()[0][0],date:today()};const paidAmt=iid?calc().invMap.get(iid).paid:0;
+  openForm({title:iid?t('edit')+' — '+i.number:t('newInvoice'),data:{...i},fields:[{k:'projectId',l:t('projects'),type:'select',opts:projOpts(),req:1},{k:'number',l:t('invNo'),req:1},{k:'date',l:t('invDate'),type:'date',req:1},{k:'amount',l:t('invAmt'),type:'number',req:1,pos:1,hint:t('currency')+': '+t('pname')},{k:'dueDate',l:t('due'),type:'date'},{k:'notes',l:t('notes')}].map(f=>f.k==='amount'?{...f,hint:''}:f),
+    validate:o=>{if([...S.invoices].some(([k,x])=>k!==iid&&(x.number||'').trim().toLowerCase()===o.number.toLowerCase()))return t('e_dupInv');if(o.amount<paidAmt-0.004)return t('e_belowPaid')+' ('+nf.format(paidAmt)+')';return ''},
+    onSave:async o=>{const p=S.projects.get(o.projectId);const other=sum(calc().invs.filter(x=>x.projectId===o.projectId&&x.id!==iid),x=>x.amount);
+      if(p&&+p.contractValue>0&&other+o.amount>p.contractValue+0.004){if(!await confirmBox(t('w_overContract')))return false}
+      await put('invoices',iid,o)}});
+}
+function payForm(iid,rid){
+  if(!S.accounts.size){toast(t('needAcc'),true);return}
+  const inv=calc().invMap.get(iid);const r=rid?S.receipts.get(rid):{date:today(),amount:inv.rem,accountId:accOpts()[0][0]};
+  const maxAmt=inv.rem+(rid?(+r.amount||0):0);
+  openForm({title:t('recordPay')+' — '+inv.number+' ('+nf.format(maxAmt)+' '+curL(inv.cur)+' '+t('remaining')+')',data:{...r},fields:[{k:'date',l:t('lastPay'),type:'date',req:1},{k:'amount',l:t('amount')+' ('+inv.cur+')',type:'number',req:1,pos:1},{k:'accountId',l:t('account'),type:'select',opts:accOpts(),req:1},{k:'notes',l:t('notes')}],
+    validate:o=>o.amount>maxAmt+0.004?t('e_overpay')+' ('+nf.format(maxAmt)+')':'',
+    onSave:o=>put('receipts',rid,{...o,invoiceId:iid})});
+}
+function showPays(iid){
+  const inv=calc().invMap.get(iid);
+  infoBox(t('payments')+' — '+inv.number,'<div class="sum"><span>'+t('invAmt')+'<b>'+money(inv.amount,inv.cur)+'</b></span><span>'+t('collected')+'<b>'+money(inv.paid,inv.cur)+'</b></span><span>'+t('remaining')+'<b>'+money(inv.rem,inv.cur)+'</b></span></div>'+
+  table([[t('date')],[t('amount'),1],[t('account')],[t('notes')],['',1]],inv.rs.map(r=>'<tr>'+td(esc(r.date))+td(money(r.amount,inv.cur),1)+td(esc(accName(r.accountId)))+td(esc(r.notes||''))+acts(ab('editPay',r.id,t('edit')),ab('delPay',r.id,t('del'),'del'))+'</tr>')));
+}
+
+/* --- Expenses --- */
+function expTable(list){
+  const rows=list.map(([id,e])=>'<tr>'+td(esc(e.date))+td(esc(e.description)+(e.notes?'<div class="mute" style="font-size:12px">'+esc(e.notes)+'</div>':''))+td(esc(t('c_'+e.category)))+td(e.projectId?esc(projName(e.projectId)):'<span class="mute">'+t('general')+'</span>')+td(esc(accName(e.accountId))+' · '+esc(t('m_'+(e.method||'other'))))+td(money(e.amount,e.currency),1)+
+    td(e.receipt&&e.receipt.path?'<button class="link" data-act="viewRcpt" data-id="'+esc(id)+'">'+t('view')+'</button>':'')+acts(ab('editExpense',id,t('edit')),ab('delExpense',id,t('del'),'del'))+'</tr>');
+  return table([[t('date')],[t('desc')],[t('category')],[t('type')],[t('method')],[t('amount'),1],[t('receipt')],['',1]],rows,list.length?td(t('total'))+td(list.length+' '+t('items'))+td('')+td('')+td('')+td(M(sum(list,([,e])=>toB(e.amount,e.currency))),1)+td('')+td(''):'');
+}
+function vExpenses(){
+  const f=UI.f;const P=per(f.ey||'',f.em||'');
+  const list=[...S.expenses].filter(([,e])=>inP(e.date,P)&&(!f.ec||e.category===f.ec)&&(!f.et||(f.et==='g'?!e.projectId:!!e.projectId))&&(!f.ep||e.projectId===f.ep)&&match('exp',e.description,e.notes,t('c_'+e.category),projName(e.projectId))).sort((a,b)=>a[1].date<b[1].date?1:-1);
+  const g=sum(list.filter(([,e])=>!e.projectId),([,e])=>toB(e.amount,e.currency)),pj=sum(list.filter(([,e])=>e.projectId),([,e])=>toB(e.amount,e.currency));
+  return head(t('expenses'),'<input id="qexp" placeholder="'+t('search')+'" value="'+esc(UI.q.exp||'')+'">'+yearSel('fey',f.ey||'')+monthSel('fem',f.em||'')+'<select id="fec"><option value="">'+t('category')+': '+t('all')+'</option>'+opt(CATS.map(c=>[c,t('c_'+c)]),f.ec)+'</select><select id="fet"><option value="">'+t('type')+': '+t('all')+'</option>'+opt([['g',t('general')],['p',t('projectSpec')]],f.et)+'</select><select id="fep">'+opt(projOpts(t('allProjects')),f.ep)+'</select><button class="btn pri" data-act="addExpense">+ '+t('newExpense')+'</button>')+
+  '<div class="sum"><span>'+t('general')+'<b>'+M(g)+'</b></span><span>'+t('projectSpec')+'<b>'+M(pj)+'</b></span><span>'+t('total')+'<b>'+M(g+pj)+'</b></span>'+(calc().dcost.length?'<span>'+t('drwCost')+'<b>'+M(sum(calc().dcost.filter(x=>inP(x.date,P)&&(!f.ep||x.pid===f.ep)),x=>x.amt))+'</b></span>':'')+'</div>'+(calc().dcost.length?'<p class="mute" style="margin-top:-6px;font-size:13px">'+t('drwCostNote')+'</p>':'')+expTable(list);
+}
+function expenseForm(pid,eid){
+  if(!S.accounts.size){toast(t('needAcc'),true);return}
+  const e=eid?S.expenses.get(eid):{date:today(),currency:'EGP',category:pid?'proj':'rent',projectId:pid||'',accountId:accOpts()[0][0],method:'cash'};
+  openForm({title:eid?t('edit'):t('newExpense'),data:{...e},fields:[{k:'description',l:t('desc'),req:1,full:1},{k:'amount',l:t('amount'),type:'number',req:1,pos:1},{k:'currency',l:t('currency'),type:'select',opts:CURS.map(c=>[c,c])},{k:'date',l:t('date'),type:'date',req:1},{k:'category',l:t('category'),type:'select',opts:CATS.map(c=>[c,t('c_'+c)])},
+    {k:'projectId',l:t('relProject'),type:'select',opts:projOpts('— '+t('general')+' —')},{k:'accountId',l:t('account'),type:'select',opts:accOpts(),req:1},{k:'method',l:t('method'),type:'select',opts:METHODS.map(m=>[m,t('m_'+m)])},{k:'receipt',l:t('receipt'),type:'file'},{k:'notes',l:t('notes'),type:'textarea'}],
+    validate:o=>o.category==='proj'&&!o.projectId?t('e_projReq'):'',
+    onSave:async o=>{const dup=[...S.expenses].some(([k,x])=>k!==eid&&x.date===o.date&&Math.abs(x.amount-o.amount)<0.005&&(x.description||'').trim().toLowerCase()===o.description.toLowerCase());
+      if(dup&&!await confirmBox(t('w_dupExp')))return false;
+      const file=o._file_receipt;delete o._file_receipt;
+      if(file){if(file.size>10*1024*1024)throw new Error('Max 10 MB');const path=newId()+'/'+file.name.replace(/[^\w.\-]+/g,'_');chk(await SB.storage.from(BUCKET).upload(path,file,{contentType:file.type||undefined}));o.receipt={path,name:file.name}}
+      if(!o.projectId)o.projectId='';
+      await put('expenses',eid,o)}});
+}
+
+/* --- Employees & salaries --- */
+function vStaff(){
+  const mo=UI.sal.month;
+  const emps=[...S.employees].filter(([,e])=>match('emp',e.name,e.title)).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
+  const er=emps.map(([id,e])=>{const at=allocTot(e.alloc);return '<tr>'+td('<b>'+esc(e.name)+'</b>')+td(esc(e.title))+td(money(e.salary,'EGP'),1)+td(esc(e.joinDate||''))+td(badge(t({active:'eActive',leave:'eLeave',left:'eLeft'}[e.status]||'eActive'),e.status==='left'?'':e.status==='leave'?'b-w':'b-ok'))+td((e.alloc||[]).map(a=>esc((S.projects.get(a.projectId)||{}).code||projName(a.projectId))+' '+pctS(a.pct)).join(' · ')+(at<100?'<span class="mute"> · '+t('generalOH')+' '+pctS(100-at)+'</span>':''))+acts(ab('editEmp',id,t('edit')),ab('delEmp',id,t('del'),'del'))+'</tr>'});
+  const sal=[...S.salaries].filter(([,s])=>s.month===mo).sort((a,b)=>empName(a[1].employeeId).localeCompare(empName(b[1].employeeId)));
+  const sr=sal.map(([id,s])=>{const at=allocTot(s.alloc);return '<tr>'+td('<b>'+esc(empName(s.employeeId))+'</b>')+td(money(s.amount,'EGP'),1)+td((s.alloc||[]).map(a=>esc((S.projects.get(a.projectId)||{}).code||projName(a.projectId))+' '+pctS(a.pct)).join(' · ')+(at<100?'<span class="mute"> · '+t('generalOH')+' '+pctS(100-at)+'</span>':''))+td(s.paid?badge(t('paid'),'b-ok'):badge(t('unpaid'),'b-w'))+td(esc(s.paid?s.paidDate:''))+td(esc(s.paid?accName(s.accountId):''))+
+    acts(s.paid?ab('unpaySal',id,t('markUnpaid')):ab('paySal',id,t('markPaid'),'pri'),ab('editSal',id,t('edit')),ab('delSal',id,t('del'),'del'))+'</tr>'});
+  const tot=sum(sal,([,s])=>s.amount),pd=sum(sal.filter(([,s])=>s.paid),([,s])=>s.amount);
+  return head(t('staff'),'<input id="qemp" placeholder="'+t('search')+'" value="'+esc(UI.q.emp||'')+'"><button class="btn pri" data-act="addEmp">+ '+t('newEmp')+'</button>')+
+  '<h2>'+t('employees')+'</h2>'+table([[t('ename')],[t('jtitle')],[t('msal'),1],[t('join')],[t('eStatus')],[t('salAlloc')],['',1]],er)+
+  '<div class="top" style="margin-top:28px"><h2 style="margin:0">'+t('salSheet')+'</h2><div class="tools"><input type="month" id="salMonth" value="'+esc(mo)+'"><button class="btn pri" data-act="genSal">'+t('genMonth')+'</button><button class="btn" data-act="addSal">+ '+t('add')+'</button></div></div>'+
+  '<p class="mute" style="margin-top:-6px">'+t('salNote')+'</p>'+
+  '<div class="sum"><span>'+t('total')+'<b>'+money(tot,'EGP')+'</b></span><span>'+t('paid')+'<b class="pos">'+money(pd,'EGP')+'</b></span><span>'+t('unpaid')+'<b class="'+(tot-pd>0?'neg':'')+'">'+money(tot-pd,'EGP')+'</b></span></div>'+
+  table([[t('ename')],[t('amount'),1],[t('salAlloc')],[t('status')],[t('payDate')],[t('account')],['',1]],sr);
+}
+function empForm(id){
+  const e=id?S.employees.get(id):{status:'active',joinDate:today(),alloc:[]};
+  openForm({title:id?t('edit')+' — '+e.name:t('newEmp'),data:JSON.parse(JSON.stringify(e)),fields:[{k:'name',l:t('ename'),req:1},{k:'title',l:t('jtitle')},{k:'salary',l:t('msal')+' (EGP)',type:'number',req:1,pos:1},{k:'joinDate',l:t('join'),type:'date'},{k:'status',l:t('eStatus'),type:'select',opts:[['active',t('eActive')],['leave',t('eLeave')],['left',t('eLeft')]]},{k:'alloc',l:t('allocTitle'),type:'alloc'}],
+    onSave:o=>put('employees',id,o)});
+}
+async function genSal(){
+  const mo=UI.sal.month;if(!/^\d{4}-\d{2}$/.test(mo))return;let n=0;
+  try{for(const [id,e] of S.employees){if(e.status!=='active'||(e.joinDate&&e.joinDate.slice(0,7)>mo))continue;const sid=id+'_'+mo;if(S.salaries.has(sid))continue;
+    await put('salaries',sid,{employeeId:id,month:mo,amount:+e.salary||0,alloc:JSON.parse(JSON.stringify(e.alloc||[])),paid:false});n++}
+  toast(t('created')+': '+n)}catch(ex){fail(ex)}
+}
+function salForm(sid){
+  const s=sid?S.salaries.get(sid):{month:UI.sal.month,employeeId:[...S.employees.keys()][0]||''};
+  if(!sid&&!S.employees.size){toast(t('newEmp'),true);return}
+  const fields=sid?[{k:'amount',l:t('amount')+' (EGP)',type:'number',req:1,pos:1},{k:'notes',l:t('notes')},{k:'alloc',l:t('allocTitle'),type:'alloc'}]:
+    [{k:'employeeId',l:t('ename'),type:'select',opts:[...S.employees].map(([id,e])=>[id,e.name]),req:1},{k:'month',l:t('month'),type:'month',req:1},{k:'amount',l:t('amount')+' (EGP)',type:'number',pos:1,hint:t('msal')},{k:'notes',l:t('notes')}];
+  openForm({title:sid?t('edit')+' — '+empName(s.employeeId)+' · '+s.month:t('salary'),data:JSON.parse(JSON.stringify(s)),fields,
+    validate:o=>!sid&&S.salaries.has(o.employeeId+'_'+o.month)?t('e_dupSal'):'',
+    onSave:async o=>{if(sid)return put('salaries',sid,o);const e=S.employees.get(o.employeeId);await put('salaries',o.employeeId+'_'+o.month,{employeeId:o.employeeId,month:o.month,amount:o.amount||+e.salary||0,alloc:JSON.parse(JSON.stringify(e.alloc||[])),paid:false,notes:o.notes||''})}});
+}
+function paySalForm(sid){
+  if(!S.accounts.size){toast(t('needAcc'),true);return}
+  const s=S.salaries.get(sid);
+  openForm({title:t('markPaid')+' — '+empName(s.employeeId)+' · '+s.month,data:{paidDate:today(),accountId:accOpts()[0][0]},fields:[{k:'paidDate',l:t('payDate'),type:'date',req:1},{k:'accountId',l:t('account'),type:'select',opts:accOpts(),req:1}],
+    onSave:o=>put('salaries',sid,{...s,paid:true,paidDate:o.paidDate,accountId:o.accountId})});
+}
+
+/* --- Cash flow --- */
+function vCash(){
+  const f=UI.cf,P=per(f.year,f.month),cp=cashPeriod(P,f.acc);
+  const cards=[...S.accounts].map(([id,a])=>'<div class="kpi"><span>'+esc(a.name)+' · '+t('a_'+(a.type||'other'))+'</span><b>'+MC(cashAt(today(),id),0)+'</b><div class="acts" style="justify-content:flex-start;margin-top:6px">'+ab('editAcc',id,t('edit'))+ab('delAcc',id,t('del'),'del')+'</div></div>').join('');
+  const mv=calc().mv.filter(m=>(!f.acc||m.acc===f.acc)&&!m.open&&inP(m.date,P)&&(f.acc||m.kind!=='xfer'));
+  let run=cp.opening;const rows=mv.map(m=>{run+=m.amt;const del=m.kind==='xfer'?ab('delXfer',m.id,t('del'),'del'):m.kind==='cashin'?ab('delCashin',m.id,t('del'),'del'):'';
+    return '<tr>'+td(esc(m.date))+td(badge(t('k_'+m.kind),m.amt>0?'b-ok':'b-r'))+td(esc(m.label))+td(esc(accName(m.acc)))+td(m.amt>0?M(m.amt):'',1)+td(m.amt<0?M(-m.amt):'',1)+td(MC(run),1)+acts(del)+'</tr>'}).reverse();
+  return head(t('cash'),'<button class="btn" data-act="addAcc">+ '+t('newAcc')+'</button><button class="btn" data-act="addXfer">'+t('transfer')+'</button><button class="btn pri" data-act="addCashin">+ '+t('cashin')+'</button>')+
+  '<div class="kpis">'+cards+'<div class="kpi hero"><span>'+t('cashBal')+' · '+t('total')+'</span><b>'+M(cashAt(today()),0)+'</b></div></div>'+
+  '<div class="top" style="margin-top:18px"><h2 style="margin:0">'+t('ledger')+'</h2><div class="tools">'+yearSel('cY',f.year)+monthSel('cM',f.month)+'<select id="cA"><option value="">'+t('allAcc')+'</option>'+opt([...S.accounts].map(([id,a])=>[id,a.name]),f.acc)+'</select></div></div>'+
+  '<div class="kpis"><div class="kpi"><span>'+t('opening')+'</span><b>'+MC(cp.opening,0)+'</b></div><div class="kpi"><span>'+t('moneyIn')+'</span><b class="pos">'+M(cp.inflow,0)+'</b></div><div class="kpi"><span>'+t('moneyOut')+'</span><b class="neg">'+M(cp.outflow,0)+'</b></div><div class="kpi hero"><span>'+t('closing')+'</span><b>'+M(cp.closing,0)+'</b></div></div>'+
+  '<p class="mute" style="margin-top:-4px">'+t('closing')+' = '+t('opening')+' + '+t('moneyIn')+' − '+t('moneyOut')+'</p>'+
+  table([[t('date')],[t('kind')],[t('desc')],[t('account')],[t('moneyIn'),1],[t('moneyOut'),1],[t('balance'),1],['',1]],rows);
+}
+function accForm(id){
+  const a=id?S.accounts.get(id):{type:'bank',currency:'EGP',openingBalance:0,openingDate:today()};
+  openForm({title:id?t('edit'):t('newAcc'),data:{...a},fields:[{k:'name',l:t('accName'),req:1},{k:'type',l:t('accType'),type:'select',opts:[['cash',t('a_cash')],['bank',t('a_bank')],['other',t('a_other')]]},{k:'currency',l:t('currency'),type:'select',opts:CURS.map(c=>[c,c])},{k:'openingBalance',l:t('opening'),type:'number'},{k:'openingDate',l:t('openDate'),type:'date'},{k:'notes',l:t('notes')}],
+    validate:o=>[...S.accounts].some(([k,x])=>k!==id&&(x.name||'').trim().toLowerCase()===o.name.toLowerCase())?t('e_dupAcc'):'',onSave:o=>put('accounts',id,o)});
+}
+function xferForm(){
+  if(S.accounts.size<2){toast(t('needAcc'),true);return}const ao=accOpts();
+  openForm({title:t('transfer'),data:{date:today(),fromId:ao[0][0],toId:ao[1][0]},fields:[{k:'fromId',l:t('fromAcc'),type:'select',opts:ao},{k:'toId',l:t('toAcc'),type:'select',opts:ao},{k:'amount',l:t('amount'),type:'number',req:1,pos:1},{k:'date',l:t('date'),type:'date',req:1},{k:'notes',l:t('notes'),full:1}],
+    validate:o=>o.fromId===o.toId?t('e_sameAcc'):'',onSave:o=>put('transfers',null,o)});
+}
+function cashinForm(){
+  if(!S.accounts.size){toast(t('needAcc'),true);return}
+  openForm({title:t('cashin'),data:{date:today(),accountId:accOpts()[0][0]},fields:[{k:'description',l:t('desc'),req:1,full:1,hint:t('cashinHint')},{k:'accountId',l:t('account'),type:'select',opts:accOpts()},{k:'amount',l:t('amount'),type:'number',req:1,pos:1},{k:'date',l:t('date'),type:'date',req:1}],onSave:o=>put('cashins',null,o)});
+}
+
+/* --- Reports --- */
+const REPS=['pl','proj','exp','sal','out','cf','re'];
+const RK={pl:'rep_pl',proj:'rep_proj',exp:'rep_exp',sal:'rep_sal',out:'rep_out',cf:'rep_cf',re:'rep_re'};
+function buildReport(){
+  const r=UI.rep,P=per(r.year,r.month),pid=r.project,keys=monthKeys(r.year,r.month),c=calc();
+  const secs=[];const mny=v=>({m:v}),sg=v=>({m:v,c:1});
+  if(r.type==='pl'){const m=metrics(P,pid);const ex=[...S.expenses.values()].filter(e=>inP(e.date,P)&&(!pid||e.projectId===pid));
+    const rows=[[t('revenue'),mny(m.invoiced)]];
+    const cr=CATS.map(cc=>[t('c_'+cc),mny(sum(ex.filter(e=>e.category===cc),e=>toB(e.amount,e.currency)))]).filter(x=>x[1].m);
+    if(m.drwCost)cr.push([t('drwCost'),mny(m.drwCost)]);
+    cr.push([t('salProj'),mny(m.salAlloc)]);if(!pid)cr.push([t('salGen'),mny(m.salGen)]);
+    secs.push({title:t('revSec'),head:[t('desc'),[t('amount'),'m']],rows,foot:[t('total'),mny(m.invoiced)]});
+    secs.push({title:t('costSec'),head:[t('desc'),[t('amount'),'m']],rows:cr,foot:[t('totCosts'),mny(m.expenses+m.salaries)]});
+    secs.push({title:t('net'),head:[t('desc'),[t('amount'),'m']],rows:[[t('net'),sg(m.net)],[t('margin'),{p:m.margin}]]});
+    const engPd=-sum(c.mv.filter(x=>x.kind==='drwpay'&&inP(x.date,P)&&(!pid||x.pid===pid)),x=>x.amt);const recIn=m.collected,ePaid=m.expenses-m.drwCost,sPaid=sum([...S.salaries.values()].filter(s=>s.paid&&inP(s.paidDate,P)),s=>toB(s.amount,'EGP')*(pid?allocPct(s.alloc,pid)/100:1));
+    secs.push({title:t('cashBasis'),head:[t('desc'),[t('amount'),'m']],rows:[[t('collected'),mny(recIn)],[t('expPaid'),sg(-ePaid)],[t('salPaidOut'),sg(-sPaid)],[t('engPaid'),sg(-engPd)]],foot:[t('netCash'),sg(recIn-ePaid-sPaid-engPd)],note:t('note_pl')})}
+  if(r.type==='proj'){const rows=[...S.projects].filter(([id])=>!pid||id===pid).sort((a,b)=>(a[1].code||'').localeCompare(b[1].code||'')).map(([id,p])=>{const m=metrics(P,id);return [p.code||'',p.name,p.client,t(p.status),mny(toB(p.contractValue,p.currency)),mny(m.invoiced),mny(m.collected),mny(m.outstanding),mny(m.projExp),mny(m.salAlloc),sg(m.net),{p:m.margin}]});
+    const T=i=>mny(sum(rows,x=>x[i].m));
+    secs.push({head:[t('code'),t('pname'),t('client'),t('status'),[t('contract'),'m'],[t('invoiced'),'m'],[t('collected'),'m'],[t('outstanding'),'m'],[t('projExp'),'m'],[t('projSal'),'m'],[t('net'),'m'],[t('margin'),'p']],rows,foot:[t('total'),'','','',T(4),T(5),T(6),T(7),T(8),T(9),sg(sum(rows,x=>x[10].m)),{p:sum(rows,x=>x[5].m)?sum(rows,x=>x[10].m)/sum(rows,x=>x[5].m)*100:NaN}]})}
+  if(r.type==='exp'){const ex=[...S.expenses.values()].filter(e=>inP(e.date,P)&&(!pid||e.projectId===pid)).sort((a,b)=>a.date<b.date?-1:1);const tot=sum(ex,e=>toB(e.amount,e.currency));
+    secs.push({title:t('byCat'),head:[t('category'),[t('count'),'n'],[t('amount'),'m'],['%','p']],rows:CATS.map(cc=>{const l=ex.filter(e=>e.category===cc);const v=sum(l,e=>toB(e.amount,e.currency));return [t('c_'+cc),{n:l.length},mny(v),{p:tot?v/tot*100:0}]}).filter(x=>x[1].n),foot:[t('total'),{n:ex.length},mny(tot),{p:100}]});
+    {const er=engRows(pid,P);if(er.length)secs.push({title:t('engTitle'),head:[t('projects'),t('byEng'),[t('delivered'),'n'],[t('engRate'),'m'],[t('engCost'),'m'],[t('engPaid'),'m'],[t('engOwed'),'m']],rows:er.map(x=>[x.pname,x.by,{n:x.n},mny(x.rate),mny(x.cost),mny(x.paid),mny(x.cost-x.paid)]),foot:[t('total'),'',{n:sum(er,x=>x.n)},'',mny(sum(er,x=>x.cost)),mny(sum(er,x=>x.paid)),mny(sum(er,x=>x.cost-x.paid))]})}
+    secs.push({title:t('byMonth'),head:[t('month'),[t('general'),'m'],[t('projectSpec'),'m'],[t('total'),'m']],rows:keys.map(k=>{const l=ex.filter(e=>e.date.startsWith(k));const g=sum(l.filter(e=>!e.projectId),e=>toB(e.amount,e.currency)),p2=sum(l.filter(e=>e.projectId),e=>toB(e.amount,e.currency));return [monthName(k),mny(g),mny(p2),mny(g+p2)]}),foot:[t('total'),mny(sum(ex.filter(e=>!e.projectId),e=>toB(e.amount,e.currency))),mny(sum(ex.filter(e=>e.projectId),e=>toB(e.amount,e.currency))),mny(tot)]});
+    secs.push({title:t('detail'),head:[t('date'),t('desc'),t('category'),t('projects'),t('account'),[t('amount'),'m']],rows:ex.map(e=>[e.date,e.description,t('c_'+e.category),e.projectId?projName(e.projectId):t('general'),accName(e.accountId),mny(toB(e.amount,e.currency))]),foot:[t('total'),'','','','',mny(tot)]})}
+  if(r.type==='sal'){const sl=[...S.salaries.values()].filter(s=>inP(s.month+'-15',P)&&(!pid||allocPct(s.alloc,pid)>0));const f2=s=>pid?s.amount*allocPct(s.alloc,pid)/100:s.amount;
+    const byE=[...S.employees].map(([id,e])=>{const l=sl.filter(s=>s.employeeId===id);return [e.name,e.title||'',{n:l.length},mny(sum(l,f2)),mny(sum(l.filter(s=>s.paid),f2)),mny(sum(l.filter(s=>!s.paid),f2))]}).filter(x=>x[2].n);
+    secs.push({head:[t('ename'),t('jtitle'),[t('months'),'n'],[t('total'),'m'],[t('paid'),'m'],[t('unpaid'),'m']],rows:byE,foot:[t('total'),'',{n:sl.length},mny(sum(sl,f2)),mny(sum(sl.filter(s=>s.paid),f2)),mny(sum(sl.filter(s=>!s.paid),f2))]});
+    secs.push({title:t('detail'),head:[t('month'),t('ename'),[t('amount'),'m'],t('salAlloc'),t('status'),t('payDate')],rows:sl.sort((a,b)=>a.month<b.month?-1:1).map(s=>[s.month,empName(s.employeeId),mny(f2(s)),(s.alloc||[]).map(a=>((S.projects.get(a.projectId)||{}).code||'?')+' '+a.pct+'%').join(', ')||t('generalOH'),s.paid?t('paid'):t('unpaid'),s.paid?s.paidDate:''])})}
+  if(r.type==='out'){const l=c.invs.filter(i=>i.rem>0.004&&inP(i.date,P)&&(!pid||i.projectId===pid)).sort((a,b)=>(a.dueDate||a.date)<(b.dueDate||b.date)?-1:1);
+    const days=i=>i.dueDate&&i.dueDate<today()?Math.round((new Date(today())-new Date(i.dueDate))/864e5):0;
+    secs.push({head:[t('invNo'),t('projects'),t('client'),t('invDate'),t('due'),[t('invAmt'),'m'],[t('collected'),'m'],[t('remaining'),'m'],[t('daysOver'),'n']],rows:l.map(i=>[i.number,i.pname,i.client,i.date,i.dueDate||'',mny(toB(i.amount,i.cur)),mny(toB(i.paid,i.cur)),mny(toB(i.rem,i.cur)),{n:days(i)}]),foot:[t('total'),'','','','',mny(sum(l,i=>toB(i.amount,i.cur))),mny(sum(l,i=>toB(i.paid,i.cur))),mny(sum(l,i=>toB(i.rem,i.cur))),'']})}
+  if(r.type==='cf'){const rows=keys.map(k=>{const x=cashPeriod(mP(k));return [monthName(k),mny(x.opening),mny(x.inflow),mny(x.outflow),mny(x.closing)]});const tp=cashPeriod(P);
+    secs.push({title:t('byMonth'),head:[t('month'),[t('opening'),'m'],[t('moneyIn'),'m'],[t('moneyOut'),'m'],[t('closing'),'m']],rows,foot:[t('total'),mny(tp.opening),mny(tp.inflow),mny(tp.outflow),mny(tp.closing)]});
+    secs.push({title:t('byAcc'),head:[t('account'),[t('opening'),'m'],[t('moneyIn'),'m'],[t('moneyOut'),'m'],[t('closing'),'m']],rows:[...S.accounts].map(([id,a])=>{const x=cashPeriod(P,id);return [a.name,mny(x.opening),mny(x.inflow),mny(x.outflow),mny(x.closing)]})})}
+  if(r.type==='re'){const rows=keys.map(k=>{const m=metrics(mP(k),pid);return [monthName(k),mny(m.invoiced),mny(m.collected),mny(m.expenses),mny(m.salaries),mny(m.expenses+m.salaries),sg(m.net)]});const m=metrics(P,pid);
+    secs.push({head:[t('month'),[t('invoiced'),'m'],[t('collected'),'m'],[t('totExp'),'m'],[t('totSal'),'m'],[t('totCosts'),'m'],[t('net'),'m']],rows,foot:[t('total'),mny(m.invoiced),mny(m.collected),mny(m.expenses),mny(m.salaries),mny(m.expenses+m.salaries),sg(m.net)]})}
+  const perLbl=(r.year?(r.month?monthName(r.year+'-'+r.month):r.year):t('allTime'))+(pid?' · '+projName(pid):'');
+  return {title:t(RK[r.type]),period:perLbl,secs};
+}
+const cellH=(v,h)=>{const k=Array.isArray(h)?h[1]:'';if(v&&typeof v==='object'){if('m' in v)return '<td class="n">'+(v.c?MC(v.m):M(v.m))+'</td>';if('p' in v)return '<td class="n">'+pctS(v.p)+'</td>';if('n' in v)return '<td class="n">'+nf.format(v.n)+'</td>'}return '<td'+(k?' class="n"':'')+'>'+esc(v)+'</td>'};
+function reportHTML(R){
+  return '<div class="paper" id="paper"><div class="ph"><div><b>SUSTRA</b><div style="font-size:13px;color:#4c605b">'+esc(SET.company)+'</div></div><div style="text-align:end"><div style="font-size:18px;font-weight:700">'+esc(R.title)+'</div><div style="font-size:13px;color:#4c605b">'+t('period')+': '+esc(R.period)+' · '+t('generated')+': '+today()+' · '+esc(SET.display)+'</div></div></div>'+
+  R.secs.map(s=>(s.title?'<h3>'+esc(s.title)+'</h3>':'')+'<div class="scroll"><table><thead><tr>'+s.head.map(h=>'<th'+(Array.isArray(h)?' class="n"':'')+'>'+esc(Array.isArray(h)?h[0]:h)+'</th>').join('')+'</tr></thead><tbody>'+(s.rows.length?s.rows.map(r=>'<tr>'+r.map((v,i)=>cellH(v,s.head[i])).join('')+'</tr>').join(''):'<tr><td colspan="'+s.head.length+'" class="empty">'+t('nothing')+'</td></tr>')+'</tbody>'+(s.foot?'<tfoot><tr>'+s.foot.map((v,i)=>cellH(v,s.head[i])).join('')+'</tr></tfoot>':'')+'</table></div>'+(s.note?'<p style="font-size:12px;color:#4c605b">'+esc(s.note)+'</p>':'')).join('')+'</div>';
+}
+function vReports(){
+  const r=UI.rep;
+  return head(t('reports'),'<button class="btn" data-act="repXlsx">'+t('xlsx')+'</button><button class="btn pri" data-act="repPdf">'+t('pdf')+'</button>')+
+  '<div class="tabs">'+REPS.map(k=>'<button class="'+(r.type===k?'on':'')+'" data-act="rtype" data-id="'+k+'">'+t(RK[k])+'</button>').join('')+'</div>'+
+  '<div class="tools" style="margin-bottom:14px">'+yearSel('rY',r.year)+monthSel('rM',r.month)+'<select id="rP">'+opt(projOpts(t('allProjects')),r.project)+'</select></div>'+reportHTML(buildReport());
+}
+const cellX=v=>v&&typeof v==='object'?('m' in v?r2(disp(v.m)):'p' in v?(isFinite(v.p)?Math.round(v.p*10)/1000:''):v.n):v;
+async function saveFile(filename,data){
+  try{const ext=filename.split('.').pop();const type={json:'application/json',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pdf:'application/pdf'}[ext]||'application/octet-stream';
+    const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return true}
+  catch(e){toast(t('exportFail')+': '+(e.message||e),true);return false}
+}
+function wbOut(wb){if(SET.lang==='ar')wb.Workbook={Views:[{RTL:true}]};return new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}))}
+const sheetName=(s,i)=>((i+1)+' '+String(s||'').replace(/[\\\/\?\*\[\]:]/g,' ')).slice(0,31);
+async function repXlsx(){
+  if(typeof XLSX==='undefined'){toast('Excel library did not load',true);return}
+  const R=buildReport(),wb=XLSX.utils.book_new();
+  R.secs.forEach((s,i)=>{const aoa=[[R.title],[t('period')+': '+R.period+' · '+SET.display],[],s.head.map(h=>Array.isArray(h)?h[0]:h),...s.rows.map(r=>r.map(cellX)),...(s.foot?[s.foot.map(cellX)]:[])];
+    const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=s.head.map((h,j)=>({wch:j===0?26:16}));
+    s.head.forEach((h,j)=>{if(!Array.isArray(h))return;for(let rr=4;rr<aoa.length;rr++){const cell=ws[XLSX.utils.encode_cell({r:rr,c:j})];if(cell&&typeof cell.v==='number')cell.z=h[1]==='p'?'0.0%':h[1]==='n'?'0':'#,##0.00'}});
+    XLSX.utils.book_append_sheet(wb,ws,sheetName(s.title||R.title,i))});
+  await saveFile('SUSTRA-'+UI.rep.type+'-'+(UI.rep.year||'all')+(UI.rep.month?'-'+UI.rep.month:'')+'.xlsx',wbOut(wb));
+}
+async function repPdf(){
+  const el=$('#paper');if(!el||typeof html2canvas==='undefined'||!window.jspdf){toast('PDF library did not load',true);return}
+  toast('…');
+  const box=document.createElement('div');box.style.cssText='position:absolute;top:0;left:0;width:1040px;z-index:-1;pointer-events:none';box.dir=document.documentElement.dir;
+  const cl=el.cloneNode(true);cl.removeAttribute('id');box.appendChild(cl);document.body.appendChild(box);
+  let canvas;try{canvas=await html2canvas(cl,{scale:2,backgroundColor:'#ffffff',windowWidth:1040})}finally{box.remove()}
+  const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'a4'});const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),mg=24;
+  const iw=pw-mg*2,scale=iw/canvas.width,pageH=Math.floor((ph-mg*2)/scale);
+  for(let y=0,pg=0;y<canvas.height;y+=pageH,pg++){const c2=document.createElement('canvas');c2.width=canvas.width;c2.height=Math.min(pageH,canvas.height-y);c2.getContext('2d').drawImage(canvas,0,y,canvas.width,c2.height,0,0,canvas.width,c2.height);
+    if(pg)pdf.addPage();pdf.addImage(c2.toDataURL('image/jpeg',0.92),'JPEG',mg,mg,iw,c2.height*scale)}
+  await saveFile('SUSTRA-'+UI.rep.type+'-'+(UI.rep.year||'all')+(UI.rep.month?'-'+UI.rep.month:'')+'.pdf',pdf.output('arraybuffer'));
+}
+
+/* --- Settings & backup --- */
+function vSetup(){
+  return head(t('setup'))+'<div class="grid g2"><div class="card"><h2>'+t('setup')+'</h2><div class="fgrid">'+
+  '<label class="f">'+t('language')+'<select id="sLang">'+opt([['ar','العربية'],['en','English']],SET.lang)+'</select></label>'+
+  '<label class="f">'+t('dispCur')+'<select id="sCur">'+opt(CURS.map(c=>[c,c]),SET.display)+'</select></label>'+
+  '<label class="f">SAR → EGP<input id="sSAR" type="number" step="any" value="'+esc(SET.rates.SAR)+'"></label><label class="f">USD → EGP<input id="sUSD" type="number" step="any" value="'+esc(SET.rates.USD)+'"></label>'+
+  '<label class="f full">'+t('company')+'<input id="sCo" value="'+esc(SET.company)+'"></label></div><p class="mute" style="font-size:13px">'+t('rates')+'. '+t('rateNote')+'</p><button class="btn pri" data-act="saveSet">'+t('save')+'</button></div>'+
+  '<div class="card"><h2>'+t('acct')+'</h2><p dir="ltr" style="text-align:start"><b>'+esc(USER&&USER.email||'')+'</b></p><button class="btn del" data-act="logout">'+t('logout')+'</button></div>'+'<div class="card"><h2>'+t('backup')+'</h2><p class="mute">'+t('lastBk')+': <b>'+esc(SET.lastBackup?SET.lastBackup.slice(0,16).replace('T',' '):t('never'))+'</b></p><div class="steps" style="gap:8px"><button class="btn pri" data-act="backup">'+t('dlBackup')+'</button><button class="btn" data-act="allXlsx">'+t('dlExcel')+'</button><button class="btn" data-act="restore">'+t('restore')+'</button><button class="btn" data-act="check">'+t('check')+'</button></div></div></div>';
+}
+function dump(){const data={};COLS.forEach(c=>{data[c]={};S[c].forEach((v,k)=>data[c][k]=v)});return {app:'sustra-finance',version:1,exportedAt:new Date().toISOString(),settings:SET,data}}
+async function backup(){
+  const ok=await saveFile('sustra-finance-backup-'+today()+'.json',JSON.stringify(dump(),null,1));
+  if(ok){SET.lastBackup=new Date().toISOString();await saveSettings().catch(fail)}
+}
+async function allXlsx(){
+  if(typeof XLSX==='undefined'){toast('Excel library did not load',true);return}
+  const wb=XLSX.utils.book_new(),c=calc();
+  const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{}]),name);
+  add('Projects',[...S.projects].map(([id,p])=>({ID:id,No:p.code,Name:p.name,Client:p.client,Contract:+p.contractValue||0,Currency:p.currency,Start:p.startDate,Status:p.status,Notes:p.notes||''})));
+  add('Drawings',[...S.drawings].map(([id,d])=>({ID:id,Project:projName(d.projectId),No:d.number,Type:d.type,Qty:d.qty,UnitPrice:d.unitPrice||0,Value:(d.qty||0)*(d.unitPrice||0),Status:dStatus(d),Engineer:d.by||'',EngineerPaid:d.clientPaid??'',EngineerRate:S.projects.get(d.projectId)&&d.by?engRate(S.projects.get(d.projectId),engList(d.by)[0]):0,DeliveredAt:d.deliveredAt||'',Date:d.date})));
+  add('Invoices',c.invs.map(i=>({ID:i.id,No:i.number,Project:i.pname,Client:i.client,Date:i.date,Amount:+i.amount,Currency:i.cur,Collected:i.paid,Remaining:i.rem,Due:i.dueDate||'',LastPayment:i.last,Status:i.st})));
+  add('Payments',c.recs.map(r=>({ID:r.id,Invoice:r.invNo,Project:r.pname,Date:r.date,Amount:+r.amount,Currency:r.cur,Account:accName(r.accountId),Notes:r.notes||''})));
+  add('Expenses',[...S.expenses].map(([id,e])=>({ID:id,Date:e.date,Description:e.description,Category:e.category,Project:projName(e.projectId),Amount:+e.amount,Currency:e.currency,Account:accName(e.accountId),Method:e.method,Notes:e.notes||''})));
+  add('Employees',[...S.employees].map(([id,e])=>({ID:id,Name:e.name,Title:e.title,Salary:+e.salary,Joined:e.joinDate,Status:e.status,Allocation:(e.alloc||[]).map(a=>projName(a.projectId)+' '+a.pct+'%').join('; ')})));
+  add('Salaries',[...S.salaries].map(([id,s])=>({ID:id,Employee:empName(s.employeeId),Month:s.month,Amount:+s.amount,Paid:s.paid?'yes':'no',PaidDate:s.paidDate||'',Account:s.paid?accName(s.accountId):'',Allocation:(s.alloc||[]).map(a=>projName(a.projectId)+' '+a.pct+'%').join('; ')})));
+  add('Accounts',[...S.accounts].map(([id,a])=>({ID:id,Name:a.name,Type:a.type,Currency:a.currency,Opening:+a.openingBalance||0,OpeningDate:a.openingDate,BalanceToday:r2(cashAt(today(),id))})));
+  add('Cash movements',c.mv.map(m=>({Date:m.open?'opening':m.date,Kind:m.kind,Description:m.label,Account:accName(m.acc),Amount_EGP:r2(m.amt)})));
+  await saveFile('sustra-finance-data-'+today()+'.xlsx',wbOut(wb));
+}
+async function restoreFile(file){
+  let j;try{j=JSON.parse(await file.text())}catch(e){toast(t('badFile'),true);return}
+  if(!j||j.app!=='sustra-finance'||typeof j.data!=='object'){toast(t('badFile'),true);return}
+  const items=[];COLS.forEach(c=>{const o=j.data[c];if(o&&typeof o==='object')Object.entries(o).forEach(([id,v])=>{if(/^[\w.~:@+-]{1,200}$/.test(id)&&v&&typeof v==='object'&&!Array.isArray(v))items.push([c,id,v])})});
+  if(!await confirmBox(items.length+' '+t('restoreQ')))return;
+  let n=0;try{for(const c of COLS){const its=items.filter(x=>x[0]===c).map(x=>[x[1],x[2]]);if(its.length)await putMany(c,its,k=>toast((n+k)+' / '+items.length));n+=its.length}
+    if(j.settings&&typeof j.settings==='object'){SET={...SET,...j.settings,rates:{...SET.rates,...(j.settings.rates||{})}};await saveSettings()}
+    queue();toast(t('saved')+': '+n)}catch(e){fail(e)}
+}
+function check(){
+  const c=calc(),iss=[];
+  c.invs.forEach(i=>{if(!S.projects.has(i.projectId))iss.push('Invoice '+i.number+': project missing');if(i.paid>(+i.amount)+0.004)iss.push('Invoice '+i.number+': collected more than invoiced')});
+  S.receipts.forEach((r,id)=>{if(!S.invoices.has(r.invoiceId))iss.push('Payment '+r.date+' '+r.amount+': invoice missing');if(!S.accounts.has(r.accountId))iss.push('Payment '+r.date+': account missing')});
+  S.expenses.forEach(e=>{if(e.projectId&&!S.projects.has(e.projectId))iss.push('Expense "'+e.description+'": project missing');if(!S.accounts.has(e.accountId))iss.push('Expense "'+e.description+'": account missing')});
+  S.salaries.forEach(s=>{if(allocTot(s.alloc)>100.0001)iss.push('Salary '+empName(s.employeeId)+' '+s.month+': allocation > 100%');if(!S.employees.has(s.employeeId))iss.push('Salary '+s.month+': employee missing');if(s.paid&&!S.accounts.has(s.accountId))iss.push('Salary '+empName(s.employeeId)+' '+s.month+': account missing')});
+  S.employees.forEach(e=>{if(allocTot(e.alloc)>100.0001)iss.push(e.name+': allocation > 100%')});
+  S.accounts.forEach((a,id)=>{const b=cashAt(today(),id);if(b<-0.004)iss.push(a.name+': balance '+nf.format(r2(disp(b))))});
+  infoBox(t('check'),iss.length?'<p><b>'+t('issues')+': '+iss.length+'</b></p><ul>'+iss.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="pos">✓ '+t('noIssues')+'</p>');
+}
+
+/* ---------- actions ---------- */
+async function guardDel(col,id,blockMsg){if(blockMsg){toast(blockMsg,true);return}if(await confirmBox(t('confirmDel'),t('del'))){try{await remove(col,id);toast(t('deleted'))}catch(e){fail(e)}}}
+const ACT={
+  quickAcc:async()=>{try{await put('accounts',null,{name:SET.lang==='ar'?'الخزينة':'Cash',type:'cash',currency:'EGP',openingBalance:0,openingDate:today()});await put('accounts',null,{name:SET.lang==='ar'?'الحساب البنكي':'Bank account',type:'bank',currency:'EGP',openingBalance:0,openingDate:today()});toast(t('created'));location.hash='cash'}catch(e){fail(e)}},
+  addProject:()=>projectForm(),editProject:id=>projectForm(id),openProject:id=>{UI.ptab='drawings';UI.dlim=100;UI.f.dp=UI.f.dz=UI.f.dt=UI.f.ds=UI.f.dpd='';location.hash='p-'+id},ptab:id=>{UI.ptab=id;render()},
+  delProject:async id=>{const linked=[...S.invoices.values()].some(i=>i.projectId===id)||[...S.expenses.values()].some(e=>e.projectId===id)||[...S.salaries.values()].some(s=>allocPct(s.alloc,id)>0)||[...S.employees.values()].some(e=>allocPct(e.alloc,id)>0);
+    if(linked){toast(t('b_proj'),true);return}if(!await confirmBox(t('confirmDel'),t('del')))return;
+    try{for(const [did,d] of [...S.drawings])if(d.projectId===id)await remove('drawings',did);await remove('projects',id);location.hash='projects'}catch(e){fail(e)}},
+  applyAll:async id=>{const p=S.projects.get(id);const v=+$('#engDef').value;if(!($('#engDef').value.trim()!==''&&v>=0)){toast(t('engDef')+' '+t('mustNum'),true);return}
+    if(Object.keys(p.engRates||{}).length&&!await confirmBox(t('applyAllQ')))return;
+    try{await put('projects',id,{...p,engDefault:r2(v),engRates:{},engAccount:$('#engAcc').value});toast(t('saved'))}catch(e){fail(e)}},
+  saveRates:async id=>{const p=S.projects.get(id);const rates={...(p.engRates||{})};let bad=false;
+    document.querySelectorAll('[data-rate]').forEach(el=>{const v=el.value.trim();if(v===''){delete rates[el.dataset.rate];return}const n=+v;if(!(n>=0)){bad=true;return}rates[el.dataset.rate]=r2(n)});
+    const dv=$('#engDef').value.trim();if(dv!==''&&!(+dv>=0))bad=true;
+    if(bad){toast(t('engRate')+' '+t('mustNum'),true);return}try{await put('projects',id,{...p,engRates:rates,engDefault:dv===''?0:r2(+dv),engAccount:$('#engAcc').value});toast(t('saved'))}catch(e){fail(e)}},
+  impDrw:id=>{const fi=$('#drwFile');fi.dataset.pid=id;fi.click()},moreDrw:()=>{UI.dlim=(UI.dlim||100)+200;render()},
+  addDrawing:id=>drawingForm(id),editDrawing:id=>drawingForm(null,id),delDrawing:id=>guardDel('drawings',id),
+  addInvoice:id=>invoiceForm(id),editInvoice:id=>invoiceForm(null,id),delInvoice:id=>guardDel('invoices',id,calc().invMap.get(id).rs.length?t('b_inv'):''),
+  payInvoice:id=>payForm(id),showPays:id=>showPays(id),editPay:id=>{closeModal();payForm(S.receipts.get(id).invoiceId,id)},delPay:async id=>{closeModal();await guardDel('receipts',id)},
+  viewRcpt:async id=>{const e=S.expenses.get(id);try{const r=chk(await SB.storage.from(BUCKET).createSignedUrl(e.receipt.path,600));window.open(r.data.signedUrl,'_blank','noopener')}catch(er){fail(er)}},
+  logout:async()=>{if(await confirmBox(t('logoutQ'))){await SB.auth.signOut();location.reload()}},
+  addExpense:id=>expenseForm(id),editExpense:id=>expenseForm(null,id),delExpense:id=>guardDel('expenses',id),
+  addEmp:()=>empForm(),editEmp:id=>empForm(id),delEmp:id=>guardDel('employees',id,[...S.salaries.values()].some(s=>s.employeeId===id)?t('b_emp'):''),
+  genSal:()=>genSal(),addSal:()=>salForm(),editSal:id=>salForm(id),delSal:id=>guardDel('salaries',id),paySal:id=>paySalForm(id),
+  unpaySal:async id=>{if(!await confirmBox(t('markUnpaid')+'?'))return;const s={...S.salaries.get(id),paid:false};delete s.paidDate;delete s.accountId;try{await put('salaries',id,s)}catch(e){fail(e)}},
+  addAcc:()=>accForm(),editAcc:id=>accForm(id),delAcc:id=>guardDel('accounts',id,calc().mv.some(m=>m.acc===id&&!m.open)?t('b_acc'):''),
+  addXfer:()=>xferForm(),delXfer:id=>guardDel('transfers',id),addCashin:()=>cashinForm(),delCashin:id=>guardDel('cashins',id),
+  rtype:id=>{UI.rep.type=id;render()},repXlsx:()=>repXlsx(),repPdf:()=>repPdf().catch(fail),
+  saveSet:async()=>{const sar=+$('#sSAR').value,usd=+$('#sUSD').value;if(!(sar>0&&usd>0)){toast(t('rates')+' '+t('mustPos'),true);return}
+    SET={...SET,lang:$('#sLang').value,display:$('#sCur').value,company:$('#sCo').value.trim()||SET.company,rates:{SAR:sar,USD:usd}};try{await saveSettings();toast(t('saved'))}catch(e){fail(e)}},
+  backup:()=>backup(),allXlsx:()=>allXlsx(),restore:()=>$('#restoreFile').click(),check:()=>check(),
+};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.hash=g.dataset.go;return}
+  const b=e.target.closest('[data-act]');if(!b||!ACT[b.dataset.act])return;e.preventDefault();ACT[b.dataset.act](b.dataset.id,b)});
+const FILTERS={dY:v=>UI.dash.year=v,dM:v=>UI.dash.month=v,fpst:v=>UI.f.pst=v,fip:v=>UI.f.ip=v,fist:v=>UI.f.ist=v,fey:v=>UI.f.ey=v,fem:v=>UI.f.em=v,fec:v=>UI.f.ec=v,fet:v=>UI.f.et=v,fep:v=>UI.f.ep=v,fdp:v=>{UI.f.dp=v;UI.dlim=100},fdz:v=>{UI.f.dz=v;UI.dlim=100},fdt:v=>{UI.f.dt=v;UI.dlim=100},fds:v=>{UI.f.ds=v;UI.dlim=100},fdpd:v=>{UI.f.dpd=v;UI.dlim=100},
+  salMonth:v=>{if(v)UI.sal.month=v},cY:v=>UI.cf.year=v,cM:v=>UI.cf.month=v,cA:v=>UI.cf.acc=v,rY:v=>UI.rep.year=v,rM:v=>UI.rep.month=v,rP:v=>UI.rep.project=v};
+const SEARCH={qdrw:'drw',qproj:'proj',qinv:'inv',qexp:'exp',qemp:'emp'};
+let st2;
+document.addEventListener('input',e=>{const id=e.target.id;if(SEARCH[id]){UI.q[SEARCH[id]]=e.target.value;clearTimeout(st2);st2=setTimeout(render,150)}});
+document.addEventListener('change',e=>{const id=e.target.id;if(FILTERS[id]&&!e.target.closest('#modal')){FILTERS[id](e.target.value);if((id==='dM'||id==='fem'||id==='cM'||id==='rM')&&e.target.value){const yk={dM:'dash',fem:'f',cM:'cf',rM:'rep'}[id];const yf={dM:'year',fem:'ey',cM:'year',rM:'year'}[id];if(!UI[yk][yf])UI[yk][yf]=CY}render()}
+  if(id==='restoreFile'&&e.target.files[0]){restoreFile(e.target.files[0]);e.target.value=''}
+  if(id==='drwFile'&&e.target.files[0]){importDrawings(e.target.dataset.pid,e.target.files[0]);e.target.value=''}});
+document.addEventListener('toggle',e=>{if(e.target.id==='ratesBox')UI.ratesOpen=e.target.open},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal()});
+$('#langBtn').onclick=async()=>{SET.lang=SET.lang==='ar'?'en':'ar';try{await saveSettings()}catch(e){render()}};
+$('#lgLang').onclick=()=>{SET.lang=SET.lang==='ar'?'en':'ar';try{localStorage.setItem('sf_lang',SET.lang)}catch(e){}showLogin()};
+
+/* ---------- boot (Supabase) ---------- */
+function showLogin(msg){drawNav();const L=$('#login');L.style.display='flex';$('#lgSub').textContent=t('sub');$('#lgE').textContent=t('lgEmail');$('#lgP').textContent=t('lgPass');$('#lgGo').textContent=t('lgGo');$('#lgLang').textContent=SET.lang==='ar'?'English':'العربية';
+  $('#lgErr').textContent=msg||'';setTimeout(()=>$('#lgEmail').focus(),50)}
+async function loadAll(){
+  const all=[];for(let from=0;;from+=1000){const r=chk(await SB.from(TBL).select('col,id,data').order('col').order('id').range(from,from+999));all.push(...r.data);if(r.data.length<1000)break}
+  COLS.forEach(c=>S[c]=new Map());
+  for(const x of all){if(x.col==='meta'&&x.id==='settings'){SET={...SET,...x.data,rates:{...SET.rates,...((x.data||{}).rates||{})}};continue}if(S[x.col])S[x.col].set(x.id,x.data)}
+  try{localStorage.setItem('sf_lang',SET.lang)}catch(e){}
+}
+function live(){
+  SB.channel('fin-docs').on('postgres_changes',{event:'*',schema:'public',table:TBL},pl=>{
+    if(pl.eventType==='DELETE'){const o=pl.old||{};if(S[o.col])S[o.col].delete(o.id)}
+    else{const n=pl.new||{};if(n.col==='meta'&&n.id==='settings')SET={...SET,...n.data,rates:{...SET.rates,...((n.data||{}).rates||{})}};else if(S[n.col])S[n.col].set(n.id,n.data)}
+    queue()}).subscribe();
+}
+async function start(){
+  $('#login').style.display='none';dbState='wait';render();
+  const ok=await SB.rpc('fin_is_allowed');if(ok.error||ok.data!==true){await SB.auth.signOut();USER=null;showLogin(ok.error?ok.error.message:t('lgNotAllowed'));return}
+  try{await loadAll();dbState='ok'}catch(e){dbState='none';fail(e)}
+  render();live();
+}
+route();
+(async()=>{
+  if(!window.supabase||SUPABASE_URL.includes('YOUR-')||SUPABASE_ANON_KEY.includes('YOUR-')){dbState='none';$('#main').innerHTML='<div class="banner">'+t('noCfg')+'</div>';return}
+  SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  $('#loginForm').onsubmit=async e=>{e.preventDefault();const em=$('#lgEmail').value.trim(),pw=$('#lgPass').value;if(!em||!pw){$('#lgErr').textContent=t('required')+': '+t('lgEmail')+' / '+t('lgPass');return}
+    $('#lgGo').disabled=true;const r=await SB.auth.signInWithPassword({email:em,password:pw});$('#lgGo').disabled=false;
+    if(r.error){$('#lgErr').textContent=/invalid/i.test(r.error.message)?t('lgBad'):r.error.message;return}USER=r.data.user;start()};
+  const {data}=await SB.auth.getSession();
+  if(data&&data.session){USER=data.session.user;start()}else showLogin();
+  SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){USER=null;showLogin()}});
+})();
+}
+</script>
+</body>
+</html>
